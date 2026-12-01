@@ -1,0 +1,4787 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>NeoResus Master Pro - Alta Fidelidad</title>
+    <script src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+    <script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+@import url('https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;700&family=Plus+Jakarta+Sans:wght@400;600;800&display=swap');
+
+body {
+  font-family: 'Plus Jakarta Sans', sans-serif;
+  background-color: #020617;
+  color: #f8fafc;
+  overflow-x: hidden;
+}
+
+.monitor-font {
+  font-family: 'JetBrains Mono', monospace;
+}
+
+@keyframes pulse-border {
+  0%, 100% {
+    opacity: 1;
+    border-color: #ef4444;
+  }
+  50% {
+    opacity: 0.5;
+    border-color: #7f1d1d;
+  }
+}
+
+.pulse-red {
+  animation: pulse-border 1s infinite;
+}
+
+@keyframes bubble {
+  0% {
+    transform: translateY(0) scale(0.8);
+    opacity: 1;
+  }
+  100% {
+    transform: translateY(-20px) scale(1.5);
+    opacity: 0;
+  }
+}
+
+/* Animación de Respiración Espontánea (Autónoma) */
+@keyframes spontaneous-breathe {
+  0%, 100% {
+    height: 30%;
+  }
+  50% {
+    height: 75%;
+  }
+}
+
+.lung-breathe {
+  animation: spontaneous-breathe 1.5s ease-in-out infinite;
+}
+
+.wave-container {
+  height: 44px;
+  width: 100%;
+  overflow: hidden;
+  position: relative;
+  margin-top: 6px;
+}
+
+input[type='range'] {
+  -webkit-appearance: none;
+  background: transparent;
+  width: 100%;
+}
+
+input[type='range']::-webkit-slider-runnable-track {
+  height: 6px;
+  background: #1e293b;
+  border-radius: 10px;
+}
+
+input[type='range']::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  height: 18px;
+  width: 18px;
+  border-radius: 50%;
+  background: #3b82f6;
+  cursor: pointer;
+  margin-top: -6px;
+  border: 2px solid #fff;
+}
+
+::-webkit-scrollbar {
+  width: 6px;
+}
+
+::-webkit-scrollbar-track {
+  background: #0f172a;
+}
+
+::-webkit-scrollbar-thumb {
+  background: #334155;
+  border-radius: 10px;
+}
+
+.setup-tool {
+  filter: grayscale(1);
+  transition: all 0.4s;
+}
+
+.setup-tool.active {
+  filter: grayscale(0);
+  transform: scale(1.02);
+  border-color: #3b82f6;
+  box-shadow: 0 0 20px rgba(59, 130, 246, 0.2);
+}
+    </style>
+</head>
+<body>
+<div id="root"></div>
+<script type="text/babel">
+const { useState, useEffect, useRef, useCallback } = React;
+
+const __APP_VERSION__ = "v4.0 NRP/AHA 8ª Ed.";
+const __BUILD_TIMESTAMP__ = "01/12/2026 - 03:47";
+
+const cloneSimState = (obj) =>
+  typeof structuredClone === "function"
+    ? structuredClone(obj)
+    : JSON.parse(JSON.stringify(obj));
+
+// === src/data/equipmentCart.js ===
+const EQUIPMENT_CART = [
+  {
+    category: '1. Termorregulación',
+    items: [
+      { id: 'cuna', name: 'Cuna Radiante' },
+      { id: 'bolsa_poli', name: 'Bolsa Polietileno' },
+      { id: 'gorro', name: 'Gorro lana' },
+      { id: 'colchon', name: 'Colchón Térmico' },
+      { id: 'term_rectal', name: 'Termómetro Rectal' },
+    ],
+  },
+  {
+    category: '2. Ventilación y Oxígeno',
+    items: [
+      { id: 'neopuff', name: 'NeoPuff' },
+      { id: 'ambu', name: 'Ambu con reservorio' },
+      { id: 'mascara_0', name: 'Máscara #0' },
+      { id: 'mascara_1', name: 'Máscara #1' },
+      { id: 'blender', name: 'Mezclador FiO2' },
+    ],
+  },
+  {
+    category: '3. Vía Aérea Avanzada',
+    items: [
+      { id: 'laringo', name: 'Laringoscopio' },
+      { id: 'ml', name: 'Máscara Laríngea' },
+      { id: 'tubo_25', name: 'Tubo ET 2.5' },
+      { id: 'tubo_30', name: 'Tubo ET 3.0' },
+      { id: 'tubo_35', name: 'Tubo ET 3.5' },
+      { id: 'tubo_40', name: 'Tubo ET 4.0' },
+      { id: 'detector_co2', name: 'Detector CO2' },
+      { id: 'sonda_og', name: 'Sonda Orogástrica' },
+    ],
+  },
+  {
+    category: '4. Drogas y Accesos',
+    items: [
+      { id: 'surfactante', name: 'Surfactante' },
+      { id: 'adrenalina', name: 'Adrenalina 1:10k' },
+      { id: 'sf', name: 'Suero Fisiológico' },
+      { id: 'umbilical', name: 'Catéter Umbilical' },
+    ],
+  },
+  {
+    category: '5. Pleurocentesis',
+    items: [
+      { id: 'branula_24', name: 'Bránula 24G' },
+      { id: 'branula_22', name: 'Bránula 22G' },
+      { id: 'branula_20', name: 'Bránula 20G' },
+      { id: 'branula_18', name: 'Bránula 18G' },
+      { id: 'llave_3', name: 'Llave 3 pasos' },
+      { id: 'alargador', name: 'Alargador' },
+      { id: 'jeringa_3', name: 'Jeringa 3cc' },
+      { id: 'jeringa_10', name: 'Jeringa 10cc' },
+      { id: 'jeringa_20', name: 'Jeringa 20cc' },
+      { id: 'trampa_agua', name: 'Trampa de Agua' },
+    ],
+  },
+  {
+    category: '6. Monitorización',
+    items: [
+      { id: 'steto', name: 'Estetoscopio' },
+      { id: 'spo2', name: 'Saturómetro' },
+    ],
+  },
+];
+
+const getEquipmentName = (id) => {
+  for (const cat of EQUIPMENT_CART) {
+    const found = cat.items.find((item) => item.id === id);
+    if (found) return found.name;
+  }
+  return id;
+};
+
+const GUIDELINES = {
+  spo2: [
+    { min: 1, val: '60-65%' },
+    { min: 2, val: '65-70%' },
+    { min: 3, val: '70-75%' },
+    { min: 4, val: '75-80%' },
+    { min: 5, val: '80-85%' },
+    { min: 10, val: '85-95%' },
+  ],
+  settings: {
+    pip: '20-25 cmH2O',
+    peep: '5 cmH2O',
+    fio2_pre: '21-30%',
+    fio2_term: '21%',
+    flow: '10 L/min',
+    temp: '36.5 - 37.5 °C',
+  },
+  ettSizing: [
+    { id: 'tubo_25', size: '2.5 mm', weight: '< 1000 g', eg: '< 28 sem' },
+    { id: 'tubo_30', size: '3.0 mm', weight: '1000 - 2000 g', eg: '28 - 34 sem' },
+    { id: 'tubo_35', size: '3.5 mm', weight: '> 2000 g', eg: '> 34 sem' },
+    { id: 'tubo_40', size: '4.0 mm', weight: 'Uso excepcional (> 4 kg)', eg: 'Post-término grande' },
+  ],
+};
+
+// === src/data/clinicalCases.js ===
+const CLINICAL_CASES = [
+  {
+    id: 1,
+    title: 'Prematuro 27s — SDR Severo',
+    vignette:
+      '27 semanas. Sin corticoides antenatales. Líquido claro. Expulsivo inminente.',
+    eg: 27,
+    weightKg: 0.9,
+    weightGrams: 900,
+    liq: 'Claro',
+    hr: 70,
+    spo2: 45,
+    temp: 36.6,
+    tone: 'Flácido',
+    cry: 'Apnea',
+    caseType: 'preterm_rds',
+    recommendedEtt: 'tubo_25',
+    idealDepthCm: 6.9,
+    riskFactor:
+      'Prematurez extrema sin corticoides antenatales. Alto riesgo de SDR por déficit de surfactante e hipotermia rápida.',
+    cordPlan: 'Clampeo diferido si vigoroso; inmediato si requiere reanimación.',
+    examFinding: 'Piel fina gelatinosa, retracción severa potencial.',
+    initialObstruction: {
+      maskLeak: false,
+      secretions: false,
+      lowCompliance: true,
+    },
+  },
+  {
+    id: 2,
+    title: 'SAM Severo — Post término',
+    vignette:
+      '41 semanas. Monitor fetal con bradicardia mantenida. Líquido meconial espeso.',
+    eg: 41,
+    weightKg: 3.6,
+    weightGrams: 3600,
+    liq: 'Meconial espeso',
+    hr: 55,
+    spo2: 35,
+    temp: 36.8,
+    tone: 'Pobre',
+    cry: 'Jadeo',
+    caseType: 'mas',
+    recommendedEtt: 'tubo_35',
+    idealDepthCm: 9.6,
+    riskFactor:
+      'Sufrimiento fetal agudo con meconio espeso. Alto riesgo de obstrucción de vía aérea.',
+    cordPlan: 'Clampeo inmediato por depresión neonatal.',
+    examFinding: 'Secreciones meconiales espesas visibles en orofaringe.',
+    initialObstruction: {
+      maskLeak: false,
+      secretions: true,
+      lowCompliance: false,
+    },
+  },
+  {
+    id: 3,
+    title: 'Hernia Diafragmática Congénita (HDC) Izquierda',
+    vignette:
+      '38 semanas. Polihidroamnios y ecografía prenatal con masa quística intratorácica izquierda. Al nacer: abdomen excavado y ruidos cardíacos desplazados a la derecha.',
+    eg: 38,
+    weightKg: 3.1,
+    weightGrams: 3100,
+    liq: 'Claro (Polihidroamnios)',
+    hr: 65,
+    spo2: 40,
+    temp: 36.7,
+    tone: 'Pobre',
+    cry: 'Jadeo débil',
+    caseType: 'cdh',
+    recommendedEtt: 'tubo_35',
+    idealDepthCm: 9.1,
+    riskFactor:
+      'Sospecha de Hernia Diafragmática Congénita izquierda. Contraindicada VPP con bolsa-máscara.',
+    cordPlan: 'Clampeo precoz para asegurar vía aérea inmediata.',
+    examFinding:
+      'Abdomen excavado en batea y choque de punta / ruidos cardíacos desplazados a la derecha.',
+    initialObstruction: {
+      maskLeak: false,
+      secretions: false,
+      lowCompliance: false,
+    },
+  },
+  {
+    id: 4,
+    title: 'Asfixia Perinatal y Shock Hipovolémico (DPPNI)',
+    vignette:
+      '39 semanas. Cesárea de urgencia por Desprendimiento Prematuro de Placenta Normoinserta (DPPNI) con metrorragia masiva y bradicardia fetal sostenida.',
+    eg: 39,
+    weightKg: 3.3,
+    weightGrams: 3300,
+    liq: 'Hemático (Coágulos)',
+    hr: 45,
+    spo2: 30,
+    temp: 36.6,
+    tone: 'Flácido, palidez extrema',
+    cry: 'Apnea',
+    caseType: 'hypovolemic_shock',
+    recommendedEtt: 'tubo_35',
+    idealDepthCm: 9.3,
+    riskFactor:
+      'Hemorragia perinatal aguda por DPPNI. Alto riesgo de asfixia severa y shock hipovolémico refractario.',
+    cordPlan: 'Clampeo inmediato; preservar segmento de cordón largo para acceso vascular (CVU).',
+    examFinding:
+      'Palidez extrema mucocutánea, pulsos filiformes, llene capilar > 4 seg.',
+    initialObstruction: {
+      maskLeak: true,
+      secretions: false,
+      lowCompliance: false,
+    },
+  },
+];
+
+const getRecommendedEttForCase = (clinicalCase) => {
+  if (!clinicalCase) return 'tubo_30';
+  if (clinicalCase.weightGrams < 1000 || clinicalCase.eg < 28) return 'tubo_25';
+  if (clinicalCase.weightGrams <= 2000 || clinicalCase.eg <= 34) return 'tubo_30';
+  return 'tubo_35';
+};
+
+// === src/engine/physiologyEngine.js ===
+const formatSimTime = (seconds) => {
+  const s = Math.max(0, Math.floor(seconds));
+  return `${Math.floor(s / 60)}:${(s % 60).toString().padStart(2, '0')}`;
+};
+
+/**
+ * Crea el estado inicial completo de la simulación (serializable para sincronización Host-Client).
+ */
+const createInitialSimState = (clinicalCase, selectedEquip = [], setupStatus = {}, guidedMode = true) => {
+  const initialTemp = clinicalCase?.temp ?? 36.7;
+  const initialObs = clinicalCase?.initialObstruction ?? {
+    maskLeak: false,
+    secretions: false,
+    lowCompliance: false,
+  };
+
+  return {
+    isInitialized: true,
+    caseData: clinicalCase,
+    guidedMode,
+    equips: [...selectedEquip],
+    setupStatus: {
+      heat: Boolean(setupStatus.heat),
+      blender: setupStatus.blender ?? 21,
+      suction: Boolean(setupStatus.suction),
+    },
+    timerValue: 0,
+    stableTimer: 0,
+    hr: clinicalCase?.hr ?? 70,
+    spo2: clinicalCase?.spo2 ?? 45,
+    temp: initialTemp,
+    minTemp: initialTemp,
+    maxTemp: initialTemp,
+    tempAt60s: null,
+    hrHistory: [clinicalCase?.hr ?? 70],
+
+    mode: null,
+    pip: 20,
+    peep: 5,
+    fio2: setupStatus.blender ?? 21,
+    flow: 10,
+    lastDeliveredPip: 0,
+    isMaskSealed: false,
+    isVPPActive: false,
+    ventCount: 0,
+    effectiveVppSeconds: 0,
+
+    obstruction: {
+      maskLeak: Boolean(initialObs.maskLeak),
+      secretions: Boolean(initialObs.secretions),
+      lowCompliance: Boolean(initialObs.lowCompliance),
+    },
+
+    airway: {
+      type: 'mask', // 'mask' | 'ett' | 'lma'
+      laryngoscopeUsed: false,
+      ettSize: null,
+      ettDepthCm: null,
+      ettPosition: 'none', // 'none' | 'right_mainstem' | 'tracheal'
+      co2Verified: false,
+      auscultationVerified: false,
+      airwayVerified: false,
+      ogTubePlaced: false,
+    },
+
+    cdhState: {
+      bagMaskVentUsedBeforeEtt: false,
+      gastricDistension: 0, // 0..100
+    },
+
+    pneumo: { left: 0, right: 0 }, // 0=normal, 1=tension, 2=evacuated unstable, 3=water trap
+    lungDamage: 0,
+    hyperventilation: false,
+    spontaneousBreathing: false,
+
+    compressions: {
+      enabled: false,
+      idealIndicationMet: false,
+      active: false,
+      cycleCountInSequence: 0,
+      lastCompressionAt: 0,
+      cycleStartAt: 0,
+      totalCompressions: 0,
+      validCycles: 0,
+      badCycles: 0,
+      lastCycleStatus: '',
+      startedWithoutFio2100: false,
+      startedWithoutAirway: false,
+    },
+
+    vascular: {
+      cvuPlaced: false,
+      cvuSteps: {
+        asepsis: false,
+        cannulated: false,
+        secured: false,
+      },
+      adrenaline: {
+        doses: [],
+        activeEffect: 0,
+        pendingFlush: false,
+        overdoseActive: false,
+        overdoseTimer: 0,
+      },
+      volumeBolus: {
+        given: false,
+        totalMl: 0,
+        status: 'none', // 'none' | 'correct' | 'underdose' | 'overdose'
+      },
+    },
+
+    sopaSteps: [],
+    sopaSequenceCorrect: true,
+    thermalActions: [],
+    drugs: [],
+    timestamps: {},
+    outcome: 'running', // 'running' | 'success' | 'fail'
+    alertsEmitted: {
+      t30: false,
+      t60: false,
+      hypothermia: false,
+      cdhWarn: false,
+      compSuboptimalWarn: false,
+      compAvailable: false,
+    },
+  };
+};
+
+const markTimestamp = (state, key) => {
+  if (state.timestamps[key] === undefined) {
+    state.timestamps[key] = state.timerValue;
+  }
+};
+
+/**
+ * Determina si la vía aérea y ventilación actual permiten expansión pulmonar real.
+ */
+const evaluateVentilationEfficacy = (state, nowMs = Date.now()) => {
+  const {
+    caseData,
+    mode,
+    pip,
+    flow,
+    isMaskSealed,
+    isVPPActive,
+    lastDeliveredPip,
+    obstruction,
+    airway,
+    sopaSteps,
+    timestamps,
+    cdhState,
+  } = state;
+
+  const isMaskBypassed = airway.type === 'ett' || airway.type === 'lma';
+  const effectiveSeal = isMaskBypassed ? true : isMaskSealed;
+  const timeSinceLastVent = nowMs - (timestamps.lastVentClick || 0);
+  const isActivelyVenting = isVPPActive || timeSinceLastVent < 2500;
+  const isVentMode = mode === 'neopuff' || mode === 'ambu';
+  const isVenting = isActivelyVenting && effectiveSeal && isVentMode;
+  const isNeoPuffFreeFlow = isActivelyVenting && !effectiveSeal && mode === 'neopuff';
+
+  const effectivePip = mode === 'ambu' ? lastDeliveredPip : pip;
+  const flowOk = mode !== 'neopuff' || flow >= 8;
+
+  // Bloqueos reales de VPP (MR. SOPA)
+  const blockedByMaskLeak = obstruction.maskLeak && !isMaskBypassed;
+  const blockedBySecretions = obstruction.secretions;
+  const blockedByLowCompliance =
+    obstruction.lowCompliance &&
+    effectivePip < 25 &&
+    !sopaSteps.includes('P') &&
+    !airway.airwayVerified;
+
+  const blockedByCdhBagMask =
+    caseData?.caseType === 'cdh' &&
+    airway.type !== 'ett' &&
+    cdhState.gastricDistension >= 25;
+
+  const monobronchialPenalty =
+    airway.type === 'ett' && airway.ettPosition === 'right_mainstem';
+
+  const canExpandLungs =
+    isVenting &&
+    flowOk &&
+    !blockedByMaskLeak &&
+    !blockedBySecretions &&
+    !blockedByLowCompliance &&
+    !blockedByCdhBagMask;
+
+  return {
+    effectiveSeal,
+    isActivelyVenting,
+    isVenting,
+    isNeoPuffFreeFlow,
+    flowOk,
+    blockedByMaskLeak,
+    blockedBySecretions,
+    blockedByLowCompliance,
+    blockedByCdhBagMask,
+    monobronchialPenalty,
+    canExpandLungs,
+    effectivePip,
+  };
+};
+
+/**
+ * Calcula la expansión visual (%) para las barras pulmonares izquierda y derecha del Monitor.
+ */
+const getLungBarState = (state, nowMs = Date.now()) => {
+  const ventEval = evaluateVentilationEfficacy(state, nowMs);
+  const { pneumo, airway, caseData, cdhState, spontaneousBreathing, isVPPActive } = state;
+
+  const isVentingNow = isVPPActive && ventEval.effectiveSeal && (state.mode === 'neopuff' || state.mode === 'ambu');
+  const activeVppDisplay = ventEval.isVenting;
+
+  const calcSide = (side) => {
+    const pState = pneumo[side];
+    if (pState === 1) return { height: '15%', animateSpontaneous: false, obstructed: false };
+
+    // Obstrucción total por secreciones, fuga o baja distensibilidad: no expande
+    if (
+      activeVppDisplay &&
+      (ventEval.blockedByMaskLeak || ventEval.blockedBySecretions || ventEval.blockedByLowCompliance)
+    ) {
+      return { height: '18%', animateSpontaneous: false, obstructed: true };
+    }
+
+    // Intubación monobronquial derecha: pulmón izquierdo NO expande hasta retirar 1 cm
+    if (side === 'left' && airway.type === 'ett' && airway.ettPosition === 'right_mainstem') {
+      return { height: '15%', animateSpontaneous: false, obstructed: true };
+    }
+
+    // Hernia Diafragmática Congénita izquierda
+    if (side === 'left' && caseData?.caseType === 'cdh') {
+      if (airway.type !== 'ett') {
+        const collapsedPct = Math.max(10, 22 - Math.round(cdhState.gastricDistension * 0.12));
+        return { height: `${collapsedPct}%`, animateSpontaneous: false, obstructed: true };
+      }
+      // Con TET, pulmón izquierdo hipoplásico expande parcialmente
+      return {
+        height: isVentingNow ? '44%' : '22%',
+        animateSpontaneous: spontaneousBreathing,
+        obstructed: false,
+      };
+    }
+
+    if (pState === 2) {
+      return { height: isVentingNow ? '50%' : '20%', animateSpontaneous: false, obstructed: false };
+    }
+    if (pState === 3 && isVentingNow) {
+      return { height: '90%', animateSpontaneous: false, obstructed: false };
+    }
+    if (pState === 0 && isVentingNow && ventEval.canExpandLungs) {
+      return { height: '95%', animateSpontaneous: false, obstructed: false };
+    }
+    if (spontaneousBreathing && (pState === 0 || pState === 3)) {
+      return { height: undefined, animateSpontaneous: true, obstructed: false };
+    }
+    return { height: '30%', animateSpontaneous: false, obstructed: false };
+  };
+
+  return {
+    right: calcSide('right'),
+    left: calcSide('left'),
+    isVentingNow: isVentingNow && ventEval.canExpandLungs,
+  };
+};
+
+/**
+ * Avanza la simulación un tick (normalmente 1s, o 0.5s si pleurocentesis no guiada).
+ * Retorna { state, logs } sin mutar la referencia externa si se desea usar en modo inmutable/Host-Client.
+ */
+const stepSimulationTick = (prevState, procModal = null, nowMs = Date.now()) => {
+  if (procModal === 'pleurocentesis' && prevState.guidedMode) {
+    return { state: prevState, logs: [] };
+  }
+
+  const state = cloneSimState(prevState);
+  const logs = [];
+  const dt = procModal === 'pleurocentesis' && !state.guidedMode ? 0.5 : 1;
+
+  state.timerValue += dt;
+  const nt = Math.floor(state.timerValue);
+
+  if (nt >= 30 && !state.alertsEmitted.t30) {
+    state.alertsEmitted.t30 = true;
+    if (!state.guidedMode) {
+      logs.push({ m: '[!] ALERTA 30s: Evaluar FC y respiración.', status: 'alert' });
+    }
+  }
+  if (nt >= 60 && !state.alertsEmitted.t60) {
+    state.alertsEmitted.t60 = true;
+    if (!state.guidedMode) {
+      logs.push({ m: '[!] MINUTO DE ORO: Si FC < 100, iniciar VPP.', status: 'alert' });
+    }
+  }
+
+  // --- 1. TERMORREGULACIÓN DINÁMICA ---
+  const isPremature = state.caseData?.eg < 32;
+  let tempDelta = state.setupStatus.heat ? 0.015 : -0.025;
+
+  if (isPremature) {
+    if (!state.thermalActions.includes('bolsa_poli')) tempDelta -= 0.022;
+    if (!state.thermalActions.includes('gorro')) tempDelta -= 0.008;
+    if (state.thermalActions.includes('secar')) tempDelta -= 0.015;
+    if (state.thermalActions.includes('colchon')) tempDelta += 0.01;
+  } else {
+    if (!state.thermalActions.includes('secar')) tempDelta -= 0.015;
+    if (!state.thermalActions.includes('gorro') && !state.setupStatus.heat) tempDelta -= 0.004;
+    if (state.thermalActions.includes('colchon')) tempDelta += 0.006;
+  }
+
+  state.temp = Math.max(34.0, Math.min(37.4, Number((state.temp + tempDelta * dt).toFixed(3))));
+  state.minTemp = Math.min(state.minTemp, state.temp);
+  state.maxTemp = Math.max(state.maxTemp, state.temp);
+  if (nt >= 60 && state.tempAt60s === null) {
+    state.tempAt60s = state.temp;
+  }
+
+  if (state.temp < 36.0 && !state.alertsEmitted.hypothermia) {
+    state.alertsEmitted.hypothermia = true;
+    logs.push({
+      m: `ALERTA TÉRMICA: Hipotermia (${state.temp.toFixed(1)}°C). Compromete respuesta de FC y SpO2.`,
+      status: 'error',
+    });
+  }
+
+  // --- 2. VENTILACIÓN Y BAROTRAUMA ---
+  const ventEval = evaluateVentilationEfficacy(state, nowMs);
+  const totalDamage = (state.pneumo.right === 1 ? 1 : 0) + (state.pneumo.left === 1 ? 1 : 0);
+
+  if (ventEval.isVenting) {
+    if (state.pneumo.right === 2 && Math.random() > 0.5) state.pneumo.right = 1;
+    if (state.pneumo.left === 2 && Math.random() > 0.5) state.pneumo.left = 1;
+
+    if (ventEval.canExpandLungs) {
+      state.effectiveVppSeconds += dt;
+    }
+
+    // HDC: VPP con máscara distiende el estómago intratorácico
+    if (state.caseData?.caseType === 'cdh' && state.airway.type !== 'ett') {
+      state.cdhState.bagMaskVentUsedBeforeEtt = true;
+      state.cdhState.gastricDistension = Math.min(100, state.cdhState.gastricDistension + 10 * dt);
+      if (!state.alertsEmitted.cdhWarn) {
+        state.alertsEmitted.cdhWarn = true;
+        logs.push({
+          m: '¡ALERTA CRÍTICA HDC! VPP con máscara distiende estómago intratorácico y colapsa el pulmón. Intubación inmediata requerida.',
+          status: 'error',
+        });
+      }
+    }
+  }
+
+  // --- 3. ESTADO DE COMPRESIONES TORÁCICAS (3:1) ---
+  const compWindowActive = nowMs - state.compressions.lastCompressionAt < 3500;
+  state.compressions.active = compWindowActive;
+
+  if (state.hr < 60 && (state.effectiveVppSeconds >= 30 || nt >= 75)) {
+    if (!state.compressions.enabled) {
+      state.compressions.enabled = true;
+      if (!state.alertsEmitted.compAvailable) {
+        state.alertsEmitted.compAvailable = true;
+        logs.push({
+          m: 'CRITERIO NRP: FC < 60 lpm pese a VPP. Masaje Cardíaco (3:1) habilitado.',
+          status: 'alert',
+        });
+      }
+    }
+  }
+  state.compressions.idealIndicationMet =
+    state.hr < 60 &&
+    state.effectiveVppSeconds >= 30 &&
+    state.airway.airwayVerified &&
+    state.fio2 === 100;
+
+  // Decaimiento de sobredosis de adrenalina tras 18s para permitir observar y continuar
+  if (state.vascular.adrenaline.overdoseActive) {
+    state.vascular.adrenaline.overdoseTimer += dt;
+    if (state.vascular.adrenaline.overdoseTimer >= 18) {
+      state.vascular.adrenaline.overdoseActive = false;
+    }
+  }
+
+  // --- 4. CÁLCULO FISIOLÓGICO DE FC Y SpO2 ---
+  let hrChange = -0.5;
+  let spo2Change = -0.5;
+
+  // Respiración espontánea (solo si FC >= 100 tras 30s y condiciones fisiológicas cumplidas)
+  if (state.hr >= 100 && state.hr <= 175 && nt > 30) {
+    const missingSurfactant = isPremature && !state.drugs.includes('surfactante');
+    const missingVolume =
+      state.caseData?.caseType === 'hypovolemic_shock' &&
+      state.vascular.volumeBolus.status !== 'correct';
+    const cdhWithoutEtt = state.caseData?.caseType === 'cdh' && state.airway.type !== 'ett';
+
+    state.spontaneousBreathing = !(missingSurfactant || missingVolume || cdhWithoutEtt);
+  } else if (state.hr < 80) {
+    state.spontaneousBreathing = false;
+  }
+
+  // Penalización térmica antigua preservada en <32s + nueva penalización por hipotermia real (<36.0°C)
+  if (isPremature) {
+    if (state.thermalActions.includes('secar')) hrChange -= 0.8;
+    if (!state.thermalActions.includes('bolsa_poli')) hrChange -= 0.4;
+  }
+  if (state.temp < 36.0) {
+    hrChange -= 0.7;
+    spo2Change -= 0.6;
+  }
+
+  if (totalDamage > 0) {
+    hrChange -= totalDamage * 2.0;
+    spo2Change -= totalDamage * 3.0;
+  } else if (state.vascular.adrenaline.overdoseActive) {
+    hrChange = 4.5;
+    spo2Change = -0.5;
+  } else {
+    if (state.hyperventilation) hrChange -= 0.8;
+
+    // Caso 3: HDC con distensión gástrica por máscara
+    if (
+      state.caseData?.caseType === 'cdh' &&
+      state.airway.type !== 'ett' &&
+      state.cdhState.gastricDistension > 15
+    ) {
+      hrChange = -2.2;
+      spo2Change = -2.5;
+    } else if (ventEval.isVenting) {
+      if (!ventEval.flowOk) {
+        hrChange -= 0.5;
+      } else if (ventEval.canExpandLungs && !state.hyperventilation) {
+        // Eficiencia según vía aérea y verificación
+        let efficiency = state.airway.airwayVerified ? 1.25 : 1.0;
+        if (ventEval.monobronchialPenalty) efficiency = 0.45;
+        if (state.caseData?.caseType === 'cdh' && state.airway.type === 'ett') {
+          efficiency = state.airway.airwayVerified ? 1.0 : 0.7;
+        }
+
+        // Factor FiO2 (en 21% sube bien si ventilación efectiva, pero en hipoxemia severa >21% ayuda a SpO2)
+        const fio2Factor = 0.5 + (state.fio2 - 21) / 158;
+        hrChange = 1.0 * efficiency;
+        spo2Change = 0.55 * efficiency * fio2Factor;
+
+        if (isPremature && state.drugs.includes('surfactante')) {
+          hrChange += 0.5;
+          spo2Change += 0.5;
+        }
+
+        // Efecto de compresiones torácicas 3:1
+        if (state.compressions.active) {
+          const hasCorrectFio2AndAirway = state.fio2 === 100 && state.airway.airwayVerified;
+          if (hasCorrectFio2AndAirway) {
+            hrChange += 1.2;
+            spo2Change += 0.45;
+          } else {
+            // Subóptimo si comprime sin FiO2 100% o sin TET verificado
+            hrChange = Math.min(hrChange, 0.2);
+            spo2Change = Math.min(spo2Change, 0.1);
+          }
+        }
+
+        // Efecto de Adrenalina terapéutica (IV con lavado o ET parcial)
+        if (state.vascular.adrenaline.activeEffect > 0) {
+          hrChange += state.vascular.adrenaline.activeEffect;
+          state.vascular.adrenaline.activeEffect = Math.max(
+            0,
+            state.vascular.adrenaline.activeEffect - 0.05 * dt
+          );
+        }
+
+        // Caso 4: Shock hipovolémico por DPPNI sin reposición de volumen
+        if (
+          state.caseData?.caseType === 'hypovolemic_shock' &&
+          state.vascular.volumeBolus.status !== 'correct'
+        ) {
+          if (state.hr >= 52) {
+            hrChange = Math.min(hrChange, -0.3);
+          } else {
+            hrChange = Math.min(hrChange, 0.4);
+          }
+          spo2Change = Math.min(spo2Change, 0.25);
+        } else if (
+          state.caseData?.caseType === 'hypovolemic_shock' &&
+          state.vascular.volumeBolus.status === 'correct'
+        ) {
+          hrChange += 1.0;
+          spo2Change += 0.6;
+        }
+      } else if (!ventEval.canExpandLungs) {
+        // VPP inefectiva por obstrucción real (fuga, secreciones o baja distensibilidad)
+        hrChange = -0.5;
+        spo2Change = -0.3;
+      }
+    } else if (state.mode === 'freeflow' || ventEval.isNeoPuffFreeFlow) {
+      if (state.spontaneousBreathing) {
+        hrChange = 0.5;
+        spo2Change = 1.0;
+        state.stableTimer += dt;
+      } else {
+        hrChange = -0.2;
+        spo2Change = 0.2;
+      }
+    } else if (state.mode === 'apagado' || state.mode === null) {
+      if (state.spontaneousBreathing) {
+        hrChange = 0;
+        spo2Change = 0.5;
+        state.stableTimer += dt;
+      } else {
+        hrChange = -1.5;
+        spo2Change = -1.0;
+        state.stableTimer = 0;
+      }
+    }
+  }
+
+  const maxHrCap = state.vascular.adrenaline.overdoseActive ? 205 : 165;
+  const newHr = Math.max(0, Math.min(maxHrCap, state.hr + hrChange * dt));
+  const newSpo2 = Math.max(0, Math.min(98, state.spo2 + spo2Change * dt));
+
+  state.hrHistory.push(newHr);
+  if (state.hrHistory.length > 5) state.hrHistory.shift();
+
+  state.hr = newHr;
+  state.spo2 = newSpo2;
+
+  if (newHr <= 0) {
+    state.outcome = 'fail';
+  } else if (
+    state.stableTimer >= 5 &&
+    nt > 60 &&
+    totalDamage === 0 &&
+    newSpo2 >= 85 &&
+    newHr >= 100 &&
+    newHr <= 175 &&
+    !state.vascular.adrenaline.overdoseActive
+  ) {
+    state.outcome = 'success';
+  }
+
+  return { state, logs };
+};
+
+/**
+ * Procesa el inicio y fin de una insuflación VPP, evaluando presión del Ambú, barotrauma y ritmo 3:1.
+ */
+const applyVentilationStroke = (prevState, pressDurationMs, nowMs = Date.now()) => {
+  const state = cloneSimState(prevState);
+  const logs = [];
+  let rhythmMsg = '';
+
+  const isMaskBypassed = state.airway.type === 'ett' || state.airway.type === 'lma';
+  const effectiveSeal = isMaskBypassed || state.isMaskSealed;
+
+  state.isVPPActive = false;
+
+  if (!effectiveSeal || state.mode === null || state.mode === 'freeflow' || state.mode === 'apagado') {
+    return { state, logs, rhythmMsg };
+  }
+
+  const prevVentMs = state.timestamps.lastVentClick || 0;
+  const diffSeconds = prevVentMs > 0 ? (nowMs - prevVentMs) / 1000 : 1.5;
+  state.timestamps.lastVentClick = nowMs;
+  markTimestamp(state, 'vpp_start');
+  state.ventCount += 1;
+
+  let generatedPip = state.pip;
+  if (state.mode === 'ambu') {
+    generatedPip = Math.min(60, pressDurationMs / 35);
+  }
+  state.lastDeliveredPip = generatedPip;
+
+  // Evaluación de barotrauma por edad gestacional
+  const damageThreshold = state.caseData?.eg < 32 ? 30 : 40;
+  if (generatedPip > damageThreshold || (state.mode === 'neopuff' && pressDurationMs > 1500)) {
+    if (state.pneumo.right === 0) {
+      state.pneumo.right = 1;
+      logs.push({ m: 'ALERTA CRÍTICA: Barotrauma. Neumotórax Derecho a Tensión.', status: 'error' });
+    } else if (state.pneumo.right !== 0 && state.pneumo.left === 0) {
+      state.pneumo.left = 1;
+      logs.push({ m: 'ALERTA CRÍTICA: Barotrauma. Neumotórax Bilateral.', status: 'error' });
+    }
+  }
+
+  // Evaluación de coordinación 3:1 si hay compresiones activas
+  if (state.compressions.active || state.compressions.cycleCountInSequence > 0) {
+    const cycleDurSec = state.compressions.cycleStartAt
+      ? (nowMs - state.compressions.cycleStartAt) / 1000
+      : 2.0;
+
+    if (state.compressions.cycleCountInSequence === 3 && cycleDurSec >= 1.1 && cycleDurSec <= 3.2) {
+      state.compressions.validCycles += 1;
+      state.compressions.lastCycleStatus = 'perfect';
+      rhythmMsg = 'CICLO 3:1 PERFECTO ✓';
+    } else {
+      state.compressions.badCycles += 1;
+      state.compressions.lastCycleStatus = 'desync';
+      rhythmMsg = 'DESCOORDINADO (3:1)';
+      if (state.compressions.badCycles % 3 === 1) {
+        logs.push({
+          m: 'Coordinación 3:1 alterada: realiza exactamente 3 compresiones rápidas + 1 ventilación cada 2s.',
+          status: 'warn',
+        });
+      }
+    }
+    state.compressions.cycleCountInSequence = 0;
+    state.compressions.cycleStartAt = 0;
+  } else {
+    // Ritmo VPP normal (40-60/min)
+    if (diffSeconds > 0.1) {
+      if (diffSeconds < 0.8) {
+        rhythmMsg = '¡RÁPIDO!';
+        state.hyperventilation = true;
+        if (!state.guidedMode && state.ventCount % 4 === 0) {
+          logs.push({ m: 'Ritmo muy rápido. Riesgo atrapamiento aéreo.', status: 'warn' });
+        }
+      } else if (diffSeconds > 2.8) {
+        rhythmMsg = 'LENTO...';
+        state.hyperventilation = false;
+        if (!state.guidedMode && state.ventCount % 4 === 0) {
+          logs.push({ m: 'Ritmo insuficiente.', status: 'late' });
+        }
+      } else {
+        rhythmMsg = 'RITMO CORRECTO ✓';
+        state.hyperventilation = false;
+      }
+    }
+  }
+
+  return { state, logs, rhythmMsg };
+};
+
+/**
+ * Registra una compresión torácica manual en la secuencia 3:1.
+ */
+const applyChestCompression = (prevState, nowMs = Date.now()) => {
+  const state = cloneSimState(prevState);
+  const logs = [];
+  let rhythmMsg = '';
+
+  markTimestamp(state, 'compressions_start');
+
+  if (state.compressions.cycleCountInSequence === 0) {
+    state.compressions.cycleStartAt = nowMs;
+  }
+  state.compressions.lastCompressionAt = nowMs;
+  state.compressions.active = true;
+  state.compressions.totalCompressions += 1;
+  state.compressions.cycleCountInSequence += 1;
+
+  // Auditoría de FiO2 100% y vía aérea efectiva al comprimir
+  if (state.fio2 < 100) {
+    state.compressions.startedWithoutFio2100 = true;
+  }
+  if (!state.airway.airwayVerified) {
+    state.compressions.startedWithoutAirway = true;
+  }
+  if ((state.fio2 < 100 || !state.airway.airwayVerified) && !state.alertsEmitted.compSuboptimalWarn) {
+    state.alertsEmitted.compSuboptimalWarn = true;
+    logs.push({
+      m: 'ADVERTENCIA NRP: Compresiones iniciadas sin FiO2 100% y/o vía aérea asegurada (TET). Recuperación de FC será subóptima.',
+      status: 'warn',
+    });
+  }
+
+  if (state.compressions.cycleCountInSequence > 3) {
+    state.compressions.badCycles += 1;
+    state.compressions.lastCycleStatus = 'desync';
+    rhythmMsg = '¡VENTILA! (3:1)';
+    if (state.compressions.badCycles % 3 === 1) {
+      logs.push({ m: 'Exceso de compresiones seguidas: recuerda ventilar tras la 3ª compresión.', status: 'warn' });
+    }
+  } else {
+    rhythmMsg = `COMPRESIÓN ${state.compressions.cycleCountInSequence}/3`;
+  }
+
+  return { state, logs, rhythmMsg };
+};
+
+/**
+ * Registra acciones térmicas, pasos MR. SOPA o fármacos simples.
+ */
+const applyClinicalAction = (prevState, actionType, value) => {
+  const state = cloneSimState(prevState);
+  const logs = [];
+  markTimestamp(state, value);
+
+  if (actionType === 'thermal') {
+    if (!state.thermalActions.includes(value)) {
+      state.thermalActions.push(value);
+      if (value === 'secar' && state.caseData?.eg < 32) {
+        state.temp = Math.max(34.0, Number((state.temp - 0.3).toFixed(2)));
+        state.minTemp = Math.min(state.minTemp, state.temp);
+        logs.push({
+          m: 'ERROR CRÍTICO: Prematuros <32s NO se secan. Pérdida evaporativa e hipotermia.',
+          status: 'error',
+        });
+      } else {
+        logs.push({ m: `Paso: ${value.replace(/_/g, ' ')} realizado.`, status: 'correct' });
+      }
+    }
+  } else if (actionType === 'sopa') {
+    const SOPA_ORDER = ['M', 'R', 'S', 'O', 'P', 'A'];
+    if (!state.sopaSteps.includes(value)) {
+      const idx = SOPA_ORDER.indexOf(value);
+      const expectedPrev = SOPA_ORDER.slice(0, idx);
+      // Verifica si se saltó un paso previo aún no ejecutado
+      const skipped = expectedPrev.some((prevKey) => !state.sopaSteps.includes(prevKey));
+      if (skipped && state.sopaSteps.length > 0) {
+        state.sopaSequenceCorrect = false;
+      }
+      if (state.sopaSteps.length === 0 && idx > 0) {
+        state.sopaSequenceCorrect = false;
+      }
+
+      state.sopaSteps.push(value);
+      logs.push({ m: `MR SOPA [${value}] ejecutado.`, status: 'correct' });
+
+      // Resolver causas reales de obstrucción según pasos aplicados
+      if (state.sopaSteps.includes('M') && state.sopaSteps.includes('R') && state.obstruction.maskLeak) {
+        state.obstruction.maskLeak = false;
+        logs.push({ m: 'Fuga de mascarilla corregida (M + R). Sello efectivo restaurado.', status: 'correct' });
+      }
+      if (state.sopaSteps.includes('S') && state.sopaSteps.includes('O') && state.obstruction.secretions) {
+        state.obstruction.secretions = false;
+        logs.push({ m: 'Vía aérea desobstruida (S + O). Secreciones/meconio despejados.', status: 'correct' });
+      }
+      if (value === 'P') {
+        if (state.mode === 'neopuff' && state.pip < 26) {
+          state.pip = 26;
+        }
+        if (state.obstruction.lowCompliance) {
+          state.obstruction.lowCompliance = false;
+          logs.push({ m: 'Presión inspiratoria optimizada (25-30 cmH2O) para pulmón rígido.', status: 'correct' });
+        }
+      }
+    }
+  } else if (actionType === 'drug') {
+    if (!state.drugs.includes(value)) {
+      state.drugs.push(value);
+      logs.push({ m: `Fármaco administrado: ${value}.`, status: 'correct' });
+    }
+  }
+
+  return { state, logs };
+};
+
+/**
+ * Acciones de Vía Aérea Avanzada (TET, profundidad, CO2 colorimétrico, auscultación, retiro 1 cm, ML).
+ */
+const applyAirwayAction = (prevState, payload) => {
+  const state = cloneSimState(prevState);
+  const logs = [];
+  const recommendedEtt = getRecommendedEttForCase(state.caseData);
+
+  switch (payload.step) {
+    case 'laryngoscope': {
+      state.airway.laryngoscopeUsed = true;
+      markTimestamp(state, 'laryngoscope');
+      logs.push({ m: 'Laringoscopio introducido: glotis visualizada.', status: 'correct' });
+      break;
+    }
+    case 'insert_ett': {
+      const { tubeId, depthCm } = payload;
+      if (tubeId !== recommendedEtt) {
+        const sizeLabel = tubeId.split('_')[1];
+        logs.push({
+          m: `Tamaño TET ${sizeLabel} inadecuado para ${state.caseData?.weightGrams}g (${state.caseData?.eg}s). Selecciona calibre según peso/EG.`,
+          status: 'error',
+        });
+        return { state, logs, rejected: true };
+      }
+
+      const ideal = state.caseData?.idealDepthCm ?? 8.5;
+      // Si la profundidad elegida es >= ideal + 0.8 cm, queda monobronquial derecho
+      const isTooDeep = depthCm >= ideal + 0.8;
+
+      state.airway.type = 'ett';
+      state.airway.ettSize = tubeId;
+      state.airway.ettDepthCm = depthCm;
+      state.airway.ettPosition = isTooDeep ? 'right_mainstem' : 'tracheal';
+      state.airway.co2Verified = false;
+      state.airway.auscultationVerified = false;
+      state.airway.airwayVerified = false;
+      state.isMaskSealed = true; // Sello facial ya no es necesario con TET
+
+      if (!state.sopaSteps.includes('A')) {
+        state.sopaSteps.push('A');
+        markTimestamp(state, 'A');
+      }
+      if (state.obstruction.lowCompliance) {
+        state.obstruction.lowCompliance = false;
+      }
+      if (state.obstruction.maskLeak) {
+        state.obstruction.maskLeak = false;
+      }
+
+      logs.push({
+        m: `Tubo ET ${tubeId.split('_')[1]} insertado a ${depthCm.toFixed(1)} cm. Requiere verificación clínica (CO2 + auscultación).`,
+        status: 'info',
+      });
+      break;
+    }
+    case 'verify_co2': {
+      state.airway.co2Verified = true;
+      markTimestamp(state, 'co2_verified');
+      logs.push({
+        m: 'Detector colorimétrico CO2: viraje PÚRPURA → AMARILLO confirmado.',
+        status: 'correct',
+      });
+      break;
+    }
+    case 'auscultate': {
+      if (state.airway.ettPosition === 'right_mainstem') {
+        state.airway.auscultationVerified = false;
+        logs.push({
+          m: 'Auscultación: murmullo vesicular presente a DERECHA y ausente a IZQUIERDA. ¡Intubación monobronquial derecha! Retira 1 cm.',
+          status: 'warn',
+        });
+      } else {
+        state.airway.auscultationVerified = true;
+        logs.push({
+          m:
+            state.caseData?.caseType === 'cdh'
+              ? 'Auscultación: entrada de aire derecha franca, disminuida izquierda (HDC), epigastrio silente.'
+              : 'Auscultación simétrica bilateral confirmada, sin ruidos en epigastrio.',
+          status: 'correct',
+        });
+      }
+      break;
+    }
+    case 'pull_back_1cm': {
+      if (state.airway.type === 'ett') {
+        state.airway.ettDepthCm = Number(((state.airway.ettDepthCm ?? 9) - 1.0).toFixed(1));
+        state.airway.ettPosition = 'tracheal';
+        state.airway.auscultationVerified = true;
+        logs.push({
+          m: `TET retirado 1 cm (a ${state.airway.ettDepthCm} cm). Ventilación bilateral restablecida.`,
+          status: 'correct',
+        });
+      }
+      break;
+    }
+    case 'confirm_fix': {
+      if (
+        state.airway.co2Verified &&
+        state.airway.auscultationVerified &&
+        state.airway.ettPosition === 'tracheal'
+      ) {
+        state.airway.airwayVerified = true;
+        markTimestamp(state, 'ett_verified');
+        logs.push({
+          m: 'TET fijado y verificado. Máxima eficiencia VPP (sello facial automático).',
+          status: 'correct',
+        });
+      }
+      break;
+    }
+    case 'insert_lma': {
+      if (state.caseData?.caseType === 'cdh') {
+        logs.push({
+          m: 'Contraindicación relativa en HDC: se requiere Intubación Endotraqueal (TET) para evitar distensión gástrica.',
+          status: 'error',
+        });
+        return { state, logs, rejected: true };
+      }
+      if (state.caseData?.eg < 34) {
+        logs.push({
+          m: 'Prematuro <34s (<2000g): Máscara laríngea no recomendada como primera línea. Preferir TET.',
+          status: 'warn',
+        });
+      }
+      state.airway.type = 'lma';
+      state.airway.airwayVerified = true;
+      state.isMaskSealed = true;
+      state.obstruction.maskLeak = false;
+      state.obstruction.lowCompliance = false;
+      if (!state.sopaSteps.includes('A')) {
+        state.sopaSteps.push('A');
+        markTimestamp(state, 'A');
+      }
+      markTimestamp(state, 'lma_verified');
+      logs.push({ m: 'Máscara Laríngea insertada y sellada.', status: 'correct' });
+      break;
+    }
+    case 'place_og': {
+      state.airway.ogTubePlaced = true;
+      state.cdhState.gastricDistension = Math.max(0, state.cdhState.gastricDistension - 50);
+      markTimestamp(state, 'og_tube');
+      logs.push({ m: 'Sonda orogástrica instalada: descompresión gástrica iniciada.', status: 'correct' });
+      break;
+    }
+    default:
+      break;
+  }
+
+  return { state, logs };
+};
+
+/**
+ * Acciones de Acceso Vascular (CVU), Adrenalina por peso/vía y Suero Fisiológico 10 mL/kg.
+ */
+const applyVascularDrugAction = (prevState, payload) => {
+  const state = cloneSimState(prevState);
+  const logs = [];
+  const weightKg = state.caseData?.weightKg ?? 3.0;
+
+  switch (payload.type) {
+    case 'cvu_step': {
+      const { step } = payload; // 'asepsis' | 'cannulated' | 'secured'
+      state.vascular.cvuSteps[step] = true;
+      if (step === 'secured') {
+        state.vascular.cvuPlaced = true;
+        markTimestamp(state, 'cvu_placed');
+        logs.push({ m: 'Catéter Venoso Umbilical (CVU) instalado, con retorno y fijado.', status: 'correct' });
+      } else if (step === 'asepsis') {
+        logs.push({ m: 'CVU: Asepsia y ligadura/corte de cordón umbilical.', status: 'info' });
+      } else if (step === 'cannulated') {
+        logs.push({ m: 'CVU: Vena umbilical canalizada (1 vena, 2 arterias).', status: 'info' });
+      }
+      break;
+    }
+    case 'adrenaline': {
+      const { route, mlDose } = payload; // concentration 0.1 mg/mL (1:10.000)
+      const mgDose = mlDose * 0.1;
+      const mgPerKg = mgDose / weightKg;
+
+      const minMgKg = route === 'iv' ? 0.01 : 0.05;
+      const maxMgKg = route === 'iv' ? 0.03 : 0.1;
+
+      let status = 'correct';
+      if (mgPerKg < minMgKg * 0.92) status = 'underdose';
+      else if (mgPerKg > maxMgKg * 1.08) status = 'overdose';
+
+      markTimestamp(state, 'adrenalina');
+      if (!state.drugs.includes('adrenalina')) state.drugs.push('adrenalina');
+
+      state.vascular.adrenaline.doses.push({
+        route,
+        ml: mlDose,
+        mg: Number(mgDose.toFixed(3)),
+        mgPerKg: Number(mgPerKg.toFixed(3)),
+        status,
+        flushed: route === 'et',
+        time: state.timerValue,
+      });
+
+      if (status === 'underdose') {
+        logs.push({
+          m: `Subdosis de Adrenalina (${mgPerKg.toFixed(3)} mg/kg vía ${route.toUpperCase()}). Rango: ${minMgKg}-${maxMgKg} mg/kg. Sin efecto.`,
+          status: 'warn',
+        });
+      } else if (status === 'overdose') {
+        state.vascular.adrenaline.overdoseActive = true;
+        state.vascular.adrenaline.overdoseTimer = 0;
+        logs.push({
+          m: `¡SOBREDOSIS DE ADRENALINA! (${mgPerKg.toFixed(3)} mg/kg). Taquicardia extrema / crisis hipertensiva.`,
+          status: 'error',
+        });
+      } else {
+        if (route === 'iv') {
+          state.vascular.adrenaline.pendingFlush = true;
+          state.vascular.adrenaline.activeEffect = 0.25; // efecto mínimo hasta lavar con 3 mL SF
+          logs.push({
+            m: `Adrenalina IV (${mlDose.toFixed(2)} mL = ${mgDose.toFixed(3)} mg). ¡Pendiente lavado obligatorio con 3 mL SF!`,
+            status: 'info',
+          });
+        } else {
+          state.vascular.adrenaline.activeEffect = 0.85; // ET más lento/parcial
+          logs.push({
+            m: `Adrenalina Endotraqueal (${mlDose.toFixed(2)} mL = ${mgDose.toFixed(3)} mg) administrada. Efecto parcial/lento.`,
+            status: 'correct',
+          });
+        }
+      }
+      break;
+    }
+    case 'flush_iv': {
+      state.vascular.adrenaline.pendingFlush = false;
+      const lastDose = state.vascular.adrenaline.doses[state.vascular.adrenaline.doses.length - 1];
+      if (lastDose && lastDose.route === 'iv') {
+        lastDose.flushed = true;
+        if (lastDose.status === 'correct') {
+          state.vascular.adrenaline.activeEffect = 2.0;
+        }
+      }
+      markTimestamp(state, 'adrenalina_flush');
+      logs.push({
+        m: 'Lavado con 3 mL de Suero Fisiológico por CVU completado. Adrenalina en circulación sistémica.',
+        status: 'correct',
+      });
+      break;
+    }
+    case 'volume_bolus': {
+      const { mlVolume } = payload;
+      const expectedMl = weightKg * 10; // 10 mL/kg
+      let status = 'correct';
+      if (mlVolume < expectedMl * 0.85) status = 'underdose';
+      else if (mlVolume > expectedMl * 1.2) status = 'overdose';
+
+      state.vascular.volumeBolus = {
+        given: true,
+        totalMl: mlVolume,
+        status,
+      };
+      markTimestamp(state, 'sf_bolus');
+      if (!state.drugs.includes('sf_bolus')) state.drugs.push('sf_bolus');
+
+      if (status === 'correct') {
+        logs.push({
+          m: `Expansor de volumen: ${mlVolume.toFixed(0)} mL SF 0.9% (10 mL/kg) infundidos en 5-10 min vía CVU.`,
+          status: 'correct',
+        });
+      } else if (status === 'underdose') {
+        logs.push({
+          m: `Volumen insuficiente (${mlVolume} mL vs ${expectedMl.toFixed(0)} mL esperados a 10 mL/kg). Perfusión persiste comprometida.`,
+          status: 'warn',
+        });
+      } else {
+        logs.push({
+          m: `Sobrecarga de volumen (${mlVolume} mL > 10 mL/kg). Riesgo de edema pulmonar / sobrecarga.`,
+          status: 'error',
+        });
+      }
+      break;
+    }
+    default:
+      break;
+  }
+
+  return { state, logs };
+};
+
+/**
+ * Genera pistas progresivas del Asistente en Modo Guiado según el estado fisiológico actual.
+ */
+const computeGuidedHint = (state) => {
+  const {
+    caseData,
+    timerValue,
+    hr,
+    hrHistory,
+    temp,
+    setupStatus,
+    thermalActions,
+    sopaSteps,
+    obstruction,
+    airway,
+    drugs,
+    mode,
+    pneumo,
+    spontaneousBreathing,
+    ventCount,
+    compressions,
+    vascular,
+  } = state;
+
+  if (!caseData) return '';
+  const nt = Math.floor(timerValue);
+  const hrTrend = hrHistory.length > 0 ? hr - hrHistory[0] : 0;
+
+  if (pneumo.right === 1 || pneumo.left === 1) {
+    return '¡EMERGENCIA! Neumotórax a Tensión. Fíjate en la asimetría de expansión y realiza Pleurocentesis.';
+  }
+
+  if (temp < 36.0) {
+    return `ALERTA TÉRMICA (${temp.toFixed(1)}°C): Hipotermia penaliza FC y SpO2. Verifica cuna radiante${caseData.eg < 32 ? ', bolsa poli y gorro' : ' y secado'}.`;
+  }
+
+  if (caseData.caseType === 'cdh' && airway.type !== 'ett') {
+    if (ventCount > 0 || state.cdhState.bagMaskVentUsedBeforeEtt) {
+      return '¡DETÉN VPP CON MÁSCARA! Hernia Diafragmática: la bolsa-máscara distiende el estómago intratorácico. Intuba inmediatamente (Vía Aérea).';
+    }
+    if (nt >= 15) {
+      return 'Sospecha de Hernia Diafragmática (abdomen excavado, ruidos desplazados): evita bolsa-máscara y procede directo a Intubación ET (Tubo 3.5).';
+    }
+  }
+
+  if (nt < 25) {
+    if (!setupStatus.heat) {
+      return 'PASO 1: Cuna radiante apagada. Aplica medidas térmicas de inmediato.';
+    }
+    if (caseData.eg < 32 && (!thermalActions.includes('bolsa_poli') || !thermalActions.includes('gorro'))) {
+      return 'PASO 1: Prematuro extremo (<32s). Usa BOLSA POLI y GORRO. NO lo seques.';
+    }
+    if (caseData.eg >= 32 && !thermalActions.includes('secar')) {
+      return 'PASO 1: Realiza pasos iniciales: Secar, posicionar (olfateo) y estimular.';
+    }
+    if (!thermalActions.includes('posicionar')) {
+      return 'PASO 1: Realiza posición de olfateo y estimulación.';
+    }
+    return 'Evaluación inicial en curso. Prepara soporte ventilatorio si FC < 100 o apnea.';
+  }
+
+  if (airway.type === 'ett' && airway.ettPosition === 'right_mainstem') {
+    return 'VÍA AÉREA: Tubo monobronquial derecho (pulmón izquierdo no expande). Abre Vía Aérea, ausculta y retira 1 cm.';
+  }
+
+  if (airway.type === 'ett' && !airway.airwayVerified) {
+    return 'VÍA AÉREA: Verifica el TET con Detector CO2 (púrpura → amarillo) y auscultación simétrica antes de fijar.';
+  }
+
+  if (spontaneousBreathing) {
+    return '¡Excelente! El paciente recuperó esfuerzo respiratorio. Cambia a modo "Apagado" o Flujo Libre para validar estabilidad.';
+  }
+
+  if (compressions.enabled && hr < 60) {
+    if (!airway.airwayVerified || state.fio2 < 100) {
+      return 'PASO 4 (NRP): Antes/durante compresiones 3:1, asegura TET verificado y sube FiO2 a 100%.';
+    }
+    if (caseData.caseType === 'hypovolemic_shock' && vascular.volumeBolus.status !== 'correct') {
+      return 'SHOCK HIPOVOLÉMICO (DPPNI): Palidez y bradicardia refractaria. Instala CVU y pasa bolo de Suero Fisiológico 10 mL/kg.';
+    }
+    if (vascular.adrenaline.pendingFlush) {
+      return 'FARMACOLOGÍA: ¡Falta lavado obligatorio con 3 mL de Suero Fisiológico tras Adrenalina IV!';
+    }
+    if (!vascular.cvuPlaced && vascular.adrenaline.doses.length === 0) {
+      return 'PASO 4: Mantén ciclos 3:1 (3 compresiones : 1 ventilación cada 2s), instala CVU y prepara Adrenalina 0.01-0.03 mg/kg IV.';
+    }
+    return 'MASAJE CARDÍACO 3:1 activo: 3 compresiones rápidas seguidas de 1 ventilación efectiva (ciclo 2s).';
+  }
+
+  if (hr < 100 && nt >= 25) {
+    if (mode === 'apagado' || mode === null) {
+      return 'PASO 2: FC < 100 lpm. Selecciona NeoPuff o Ambú, sella mascarilla y ventila.';
+    }
+    if (ventCount >= 2 && (obstruction.maskLeak || obstruction.secretions || obstruction.lowCompliance)) {
+      if (obstruction.maskLeak) {
+        return 'PISTA MR. SOPA: Baja expansión torácica por fuga de mascarilla. Ejecuta M (Máscara) y R (Reposición).';
+      }
+      if (obstruction.secretions) {
+        return 'PISTA MR. SOPA: Obstrucción por meconio/secreciones. Ejecuta S (Succión boca/nariz) y O (Boca abierta).';
+      }
+      if (obstruction.lowCompliance) {
+        return 'PISTA MR. SOPA: Pulmón rígido (<32s) no expande con PIP actual. Aplica P (aumentar PIP 25-30 cmH2O) o A (TET).';
+      }
+    }
+    if (hrTrend > 4) {
+      return '¡Excelente técnica! Frecuencia cardíaca en ascenso. Mantén ventilación rítmica (40-60/min).';
+    }
+    if (sopaSteps.length === 0 && ventCount > 6 && hrTrend <= 0) {
+      return 'PASO 3: VPP inefectiva. Abre MR. SOPA para corregir sello y vía aérea.';
+    }
+    return 'PASO 2: Mantén VPP rítmica (40-60/min) vigilando elevación simétrica del tórax.';
+  }
+
+  if (hr >= 100) {
+    if (caseData.eg < 32 && !drugs.includes('surfactante')) {
+      return 'PASO 5: FC estable, pero pulmón inmaduro (<32s) requiere Surfactante antes de suspender VPP.';
+    }
+    if (mode !== 'apagado') {
+      return 'Signos vitales mejorando. Cambia a modo "Apagado" para confirmar respiración espontánea estable.';
+    }
+    return 'Evaluando respiración espontánea en aire ambiente...';
+  }
+
+  return '';
+};
+
+// === src/components/Monitor.jsx ===
+const WaveMonitor = ({ type, hrRef, spo2Ref, color }) => {
+  const canvasRef = useRef(null);
+
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    const ctx = canvas.getContext('2d');
+    let animationFrameId;
+    let x = 0;
+    let lastY = 22;
+    const speed = 1.5;
+    const width = canvas.width;
+    const height = canvas.height;
+    const sweepWidth = 15;
+
+    let phase = 0;
+    let lastTime = performance.now();
+
+    const draw = (now) => {
+      const delta = (now - lastTime) / 1000;
+      lastTime = now;
+
+      const hr = hrRef.current || 0;
+      const spo2 = spo2Ref.current || 0;
+
+      let targetY = height / 2;
+
+      if (hr > 0) {
+        const beatIntervalSec = 60 / hr;
+        phase += delta / beatIntervalSec;
+        if (phase >= 1) phase -= 1;
+
+        if (type === 'ecg') {
+          const hrFactor = Math.min(1.5, Math.max(0.8, hr / 100));
+          if (phase > 0.05 && phase < 0.1) targetY = height / 2 - 4 * hrFactor;
+          else if (phase > 0.15 && phase < 0.17) targetY = height / 2 + 6 * hrFactor;
+          else if (phase >= 0.17 && phase < 0.2) targetY = height / 2 - 20 * hrFactor;
+          else if (phase >= 0.2 && phase < 0.23) targetY = height / 2 + 8 * hrFactor;
+          else if (phase > 0.35 && phase < 0.45) targetY = height / 2 - 6 * hrFactor;
+          else targetY = height / 2;
+        } else if (type === 'pleth') {
+          const scale = Math.max(0.1, spo2 / 100);
+          const amp = 16 * scale;
+          if (phase < 0.2) {
+            targetY = height / 2 + 15 - (phase / 0.2) * amp * 2;
+          } else if (phase < 0.35) {
+            targetY = height / 2 + 15 - amp * 2 + ((phase - 0.2) / 0.15) * (amp * 0.8);
+          } else if (phase < 0.45) {
+            targetY = height / 2 + 15 - amp * 1.2 - Math.sin((phase - 0.35) * Math.PI * 10) * 2;
+          } else {
+            targetY = height / 2 + 15 - amp * 1.2 + ((phase - 0.45) / 0.55) * (amp * 1.2);
+          }
+        }
+      } else {
+        targetY = height / 2;
+      }
+
+      const y = lastY + (targetY - lastY) * (type === 'ecg' ? 0.6 : 0.3);
+
+      ctx.beginPath();
+      ctx.moveTo(x - speed, lastY);
+      ctx.lineTo(x, y);
+      ctx.strokeStyle = color;
+      ctx.lineWidth = 2;
+      ctx.lineJoin = 'round';
+      ctx.stroke();
+
+      lastY = y;
+      ctx.clearRect(x, 0, sweepWidth, height);
+
+      x += speed;
+
+      if (x >= width) {
+        x = 0;
+        ctx.clearRect(0, 0, sweepWidth, height);
+      }
+
+      animationFrameId = requestAnimationFrame(draw);
+    };
+
+    ctx.clearRect(0, 0, width, height);
+    animationFrameId = requestAnimationFrame(draw);
+
+    return () => cancelAnimationFrame(animationFrameId);
+  }, [color, type, hrRef, spo2Ref]);
+
+  return (
+    <div
+      className="wave-container"
+      style={{
+        borderTop: '1px solid rgba(255,255,255,0.05)',
+        borderBottom: '1px solid rgba(255,255,255,0.05)',
+        backgroundColor: 'transparent',
+      }}
+    >
+      <canvas ref={canvasRef} width="400" height="44" style={{ width: '100%', height: '100%', display: 'block' }} />
+    </div>
+  );
+};
+
+const LungSymmetry = ({ lungBars, isVenting, pneumoState }) => {
+  const getBarClass = (bar, sidePneumo) => {
+    if (sidePneumo === 1 || bar.obstructed) return 'transition-all duration-300';
+    if (isVenting && sidePneumo !== 1) return 'transition-all duration-700 ease-out';
+    if (bar.animateSpontaneous) return 'lung-breathe';
+    return 'transition-all duration-300 ease-in';
+  };
+
+  const getBarColor = (bar, sidePneumo) => {
+    if (sidePneumo === 1) return 'bg-rose-500';
+    if (bar.obstructed) return 'bg-amber-400/70';
+    return 'bg-emerald-400';
+  };
+
+  return (
+    <div className="flex gap-3 h-20 bg-slate-900 border border-slate-700 rounded-xl p-2 opacity-90 shadow-inner">
+      <div className="flex flex-col items-center h-full">
+        <div className="flex-1 w-3 bg-slate-800 rounded-full flex items-end overflow-hidden shadow-inner">
+          <div
+            className={`w-full ${getBarColor(lungBars.right, pneumoState.right)} ${getBarClass(
+              lungBars.right,
+              pneumoState.right
+            )}`}
+            style={lungBars.right.height ? { height: lungBars.right.height } : {}}
+          />
+        </div>
+        <span className="text-[6px] font-black mt-1 text-slate-500">DER</span>
+      </div>
+      <div className="flex flex-col items-center h-full">
+        <div className="flex-1 w-3 bg-slate-800 rounded-full flex items-end overflow-hidden shadow-inner">
+          <div
+            className={`w-full ${getBarColor(lungBars.left, pneumoState.left)} ${getBarClass(
+              lungBars.left,
+              pneumoState.left
+            )}`}
+            style={lungBars.left.height ? { height: lungBars.left.height } : {}}
+          />
+        </div>
+        <span className="text-[6px] font-black mt-1 text-slate-500">IZQ</span>
+      </div>
+    </div>
+  );
+};
+
+const WaterTrap = ({ isVenting, side }) => (
+  <div className="flex flex-col items-center bg-slate-900 border border-slate-700 rounded-xl p-1.5 w-14 shadow-inner relative overflow-hidden">
+    <div className="text-[5px] font-black text-slate-400 mb-1">
+      {side === 'left' ? 'T.A. IZQ' : 'T.A. DER'}
+    </div>
+    <div className="w-8 h-10 border-2 border-slate-600 rounded-b-md relative flex flex-col justify-end overflow-hidden">
+      <div className="absolute w-1 h-full bg-slate-400 left-1/2 -translate-x-1/2 top-0" />
+      <div className="w-full h-1/2 bg-blue-500/40 relative">
+        {isVenting && (
+          <>
+            <div
+              className="w-1.5 h-1.5 bg-white/60 rounded-full absolute bottom-1 left-1/2 -translate-x-1/2"
+              style={{ animation: 'bubble 0.5s linear infinite' }}
+            />
+            <div
+              className="w-1 h-1 bg-white/60 rounded-full absolute bottom-2 left-[60%]"
+              style={{ animation: 'bubble 0.4s linear infinite 0.1s' }}
+            />
+            <div
+              className="w-2 h-2 bg-white/60 rounded-full absolute bottom-0 left-[40%]"
+              style={{ animation: 'bubble 0.6s linear infinite 0.2s' }}
+            />
+          </>
+        )}
+      </div>
+    </div>
+  </div>
+);
+
+function Monitor({
+  timer,
+  vitals,
+  hrDisplayRef,
+  spo2DisplayRef,
+  lungBars,
+  pneumo,
+  airway,
+  vascular,
+  spontaneousBreathing,
+}) {
+  const temp = vitals.temp ?? 36.7;
+  const isHypothermia = temp < 36.0;
+  const isTempTarget = temp >= 36.5 && temp <= 37.5;
+  const tempColorClass = isHypothermia
+    ? 'text-rose-500 animate-pulse'
+    : isTempTarget
+    ? 'text-emerald-400'
+    : 'text-amber-400';
+
+  const isHrDanger = (timer >= 60 && vitals.hr < 100) || vitals.hr > 175;
+
+  return (
+    <div
+      className={`bg-black border-4 rounded-[2.5rem] p-6 shadow-2xl transition-colors relative ${
+        isHrDanger || isHypothermia ? 'pulse-red' : 'border-slate-800'
+      }`}
+    >
+      <div className="flex flex-wrap justify-between items-center gap-2 mb-4">
+        <div className="flex items-center gap-2">
+          <span className="text-[10px] font-black text-slate-500 uppercase tracking-widest">
+            Monitor ECOE v4.0
+          </span>
+          {airway?.airwayVerified && (
+            <span className="text-[8px] font-black uppercase px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-400 border border-emerald-500/40">
+              {airway.type === 'ett' ? `TET ${airway.ettSize?.split('_')[1]}` : 'M. Laríngea'} OK
+            </span>
+          )}
+          {airway?.type === 'ett' && airway.ettPosition === 'right_mainstem' && (
+            <span className="text-[8px] font-black uppercase px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-400 border border-amber-500/40 animate-pulse">
+              TET Monobronquial
+            </span>
+          )}
+          {vascular?.cvuPlaced && (
+            <span className="text-[8px] font-black uppercase px-2 py-0.5 rounded-full bg-blue-500/20 text-blue-400 border border-blue-500/40">
+              CVU Activo
+            </span>
+          )}
+          {spontaneousBreathing && (
+            <span className="text-[8px] font-black uppercase px-2 py-0.5 rounded-full bg-teal-500/20 text-teal-300 border border-teal-500/40">
+              Resp. Espontánea
+            </span>
+          )}
+        </div>
+
+        <div className="flex items-center gap-4">
+          <div className="flex items-center gap-1.5 bg-slate-950 px-3 py-1 rounded-xl border border-slate-800">
+            <span className="text-[8px] font-black text-slate-500 uppercase">T°</span>
+            <span className={`text-sm font-black monitor-font ${tempColorClass}`}>
+              {temp.toFixed(1)}°C
+            </span>
+            <span className="text-[7px] text-slate-600 font-bold hidden sm:inline">
+              (36.5-37.5)
+            </span>
+          </div>
+          <span className="text-amber-500 font-bold monitor-font text-xl">
+            {formatSimTime(timer)}
+          </span>
+        </div>
+      </div>
+
+      <div className="flex justify-between items-start w-full">
+        <div className="flex-1 min-w-0">
+          <span className="text-[10px] font-bold text-emerald-500 uppercase">FC (BPM)</span>
+          <div
+            className={`text-5xl sm:text-6xl font-black monitor-font ${
+              isHrDanger ? 'text-rose-500' : 'text-emerald-400'
+            }`}
+          >
+            {vitals.hr === 0 ? '--' : vitals.hr}
+          </div>
+          <WaveMonitor type="ecg" hrRef={hrDisplayRef} spo2Ref={spo2DisplayRef} color="#10b981" />
+        </div>
+
+        <div className="flex flex-col items-center justify-start gap-2 z-10 px-3 sm:px-4 mt-2 shrink-0">
+          <LungSymmetry
+            lungBars={lungBars}
+            isVenting={lungBars.isVentingNow}
+            pneumoState={pneumo}
+          />
+          {(pneumo.left === 3 || pneumo.right === 3) && (
+            <div className="flex gap-2 justify-center">
+              {pneumo.left === 3 && <WaterTrap isVenting={lungBars.isVentingNow} side="left" />}
+              {pneumo.right === 3 && <WaterTrap isVenting={lungBars.isVentingNow} side="right" />}
+            </div>
+          )}
+        </div>
+
+        <div className="flex-1 min-w-0 text-right">
+          <span className="text-[10px] font-bold text-sky-500 uppercase">SpO2 (%)</span>
+          <div className="text-5xl sm:text-6xl font-black monitor-font text-sky-400">
+            {vitals.spo2 === 0 ? '--' : vitals.spo2}
+          </div>
+          <WaveMonitor type="pleth" hrRef={hrDisplayRef} spo2Ref={spo2DisplayRef} color="#38bdf8" />
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// === src/components/VentilationStation.jsx ===
+/**
+ * Manómetro vectorial SVG sin deformaciones, conservando la curva de presión del Ambú
+ * y umbrales diferenciados de barotrauma por edad gestacional.
+ */
+const Manometer = ({
+  mode,
+  isVPPActive,
+  isMaskSealed,
+  pipSetting,
+  peepSetting,
+  guidedMode,
+  ventPressStartRef,
+  isPremature,
+}) => {
+  const needleRef = useRef(null);
+  const digitalPressRef = useRef(null);
+  const currPressRef = useRef(0);
+
+  useEffect(() => {
+    let raf;
+    const draw = () => {
+      let target = 0;
+      if (mode === 'neopuff') {
+        target = isMaskSealed ? (isVPPActive ? pipSetting : peepSetting) : 0;
+      } else if (mode === 'ambu') {
+        if (isVPPActive && isMaskSealed && ventPressStartRef.current > 0) {
+          const dur = Date.now() - ventPressStartRef.current;
+          target = Math.min(60, dur / 35);
+        } else {
+          target = 0;
+        }
+      }
+
+      let smoothFactor = 1.0;
+      if (mode === 'neopuff') smoothFactor = 0.8;
+      if (mode === 'ambu') smoothFactor = target < currPressRef.current ? 0.15 : 1.0;
+
+      currPressRef.current += (target - currPressRef.current) * smoothFactor;
+
+      if (needleRef.current) {
+        if (mode === 'neopuff') {
+          const visualPress = Math.min(currPressRef.current, 45);
+          const angle = visualPress * 4.5 - 90;
+          needleRef.current.style.transform = `rotate(${angle}deg)`;
+        } else if (mode === 'ambu') {
+          const visualPress = Math.min(currPressRef.current, 60);
+          const angle = visualPress * 3 - 90;
+          needleRef.current.style.transform = `rotate(${angle}deg)`;
+        } else {
+          const angle = currPressRef.current * 4.5 - 90;
+          needleRef.current.style.transform = `rotate(${angle}deg)`;
+        }
+      }
+
+      if (digitalPressRef.current && mode === 'ambu' && guidedMode) {
+        digitalPressRef.current.innerText = Math.round(currPressRef.current);
+      }
+
+      raf = requestAnimationFrame(draw);
+    };
+    raf = requestAnimationFrame(draw);
+    return () => cancelAnimationFrame(raf);
+  }, [mode, isVPPActive, isMaskSealed, pipSetting, peepSetting, guidedMode, ventPressStartRef]);
+
+  if (mode === null || mode === 'apagado' || mode === 'freeflow') {
+    return (
+      <div className="flex flex-col items-center p-4 bg-slate-900 border border-slate-800 rounded-3xl w-36 h-36 relative opacity-50 grayscale shrink-0">
+        <div className="w-28 h-28 shrink-0 border-4 border-slate-700 rounded-full flex items-center justify-center bg-slate-950 relative">
+          <div
+            ref={needleRef}
+            className="absolute w-1 h-12 bg-slate-600 origin-bottom transition-transform duration-75"
+            style={{ bottom: '50%', transform: 'rotate(-90deg)' }}
+          />
+          <div className="w-2 h-2 bg-white rounded-full z-10" />
+          <div className="absolute top-1 text-[7px] font-bold text-slate-500">20</div>
+          <div className="absolute right-1 text-[7px] font-bold text-slate-500">40</div>
+          <div className="absolute left-1 text-[7px] font-bold text-slate-500">0</div>
+        </div>
+        <span className="text-[7px] font-black text-slate-500 mt-2 uppercase tracking-widest text-center">
+          Inactivo
+        </span>
+      </div>
+    );
+  }
+
+  if (mode === 'ambu' && !guidedMode) {
+    return (
+      <div className="flex flex-col items-center p-4 bg-slate-900 border border-slate-800 rounded-3xl w-36 h-36 relative shrink-0">
+        <div className="w-28 h-28 shrink-0 border-4 border-slate-700 rounded-full flex flex-col items-center justify-center bg-slate-950 relative p-4 text-center">
+          <span className="text-[10px] font-black text-slate-500 uppercase leading-tight">
+            Sin
+            <br />
+            Manómetro
+          </span>
+        </div>
+        <span className="text-[7px] font-black text-rose-500 mt-2 uppercase tracking-widest text-center">
+          Precaución ECOE
+        </span>
+      </div>
+    );
+  }
+
+  if (mode === 'ambu' && guidedMode) {
+    const dangerLimit = isPremature ? 30 : 40;
+    const dashArray = 125.66;
+    const emptyLength = dashArray * (dangerLimit / 60);
+    const redLength = dashArray - emptyLength;
+
+    return (
+      <div className="flex flex-col items-center p-4 bg-slate-900 border border-slate-800 rounded-3xl w-36 h-36 relative shrink-0">
+        <div className="w-28 h-28 shrink-0 border-4 border-slate-700 rounded-full flex items-center justify-center bg-slate-950 relative overflow-hidden">
+          <svg viewBox="0 0 100 100" className="absolute inset-0 w-full h-full overflow-visible">
+            <path
+              d="M 10 50 A 40 40 0 0 1 90 50"
+              fill="none"
+              stroke="rgba(239, 68, 68, 0.45)"
+              strokeWidth="8"
+              strokeDasharray={`0 ${emptyLength} ${redLength} 0`}
+            />
+          </svg>
+
+          <div
+            ref={digitalPressRef}
+            className="absolute top-[68%] left-1/2 -translate-x-1/2 text-2xl font-black text-white z-20 leading-none"
+          >
+            0
+          </div>
+
+          <div
+            ref={needleRef}
+            className="absolute w-1 h-12 bg-white/50 origin-bottom transition-transform duration-75"
+            style={{ bottom: '50%' }}
+          />
+          <div className="w-2 h-2 bg-rose-500 rounded-full z-30" />
+
+          <div className="absolute top-1 left-1/2 -translate-x-1/2 text-[7px] font-bold text-slate-400">
+            30
+          </div>
+          <div className="absolute right-1 top-1/2 -translate-y-1/2 text-[7px] font-bold text-rose-500">
+            60
+          </div>
+          <div className="absolute left-1 top-1/2 -translate-y-1/2 text-[7px] font-bold text-slate-400">
+            0
+          </div>
+        </div>
+        <span className="text-[7px] font-black text-slate-500 mt-2 uppercase tracking-widest text-center">
+          Presión (Ambú)
+        </span>
+      </div>
+    );
+  }
+
+  return (
+    <div className="flex flex-col items-center p-4 bg-slate-900 border border-slate-800 rounded-3xl w-36 h-36 relative shrink-0">
+      <div className="w-28 h-28 shrink-0 border-4 border-slate-700 rounded-full flex items-center justify-center bg-slate-950 relative">
+        <div
+          ref={needleRef}
+          className="absolute w-1 h-12 bg-blue-500 origin-bottom transition-transform duration-75"
+          style={{ bottom: '50%' }}
+        />
+        <div className="w-2 h-2 bg-white rounded-full z-10" />
+        <div className="absolute top-1 text-[7px] font-bold text-slate-500">20</div>
+        <div className="absolute right-1 text-[7px] font-bold text-slate-500">40</div>
+        <div className="absolute left-1 text-[7px] font-bold text-slate-500">0</div>
+        <div className="absolute bottom-4 right-3 text-[5px] font-black text-emerald-500">PEEP</div>
+      </div>
+      <span className="text-[7px] font-black text-slate-500 mt-2 uppercase tracking-widest text-center">
+        Presión cmH2O
+      </span>
+    </div>
+  );
+};
+
+const VentilationControlsPanel = ({
+  mode,
+  selectedEquip,
+  pip,
+  peep,
+  fio2,
+  flow,
+  onSelectMode,
+  onChangePip,
+  onChangePeep,
+  onChangeFio2,
+  onChangeFlow,
+}) => (
+  <div className="bg-slate-900 p-6 rounded-[2.5rem] border border-slate-800 shadow-xl">
+    <div className="flex justify-between items-center mb-6">
+      <span className="text-[10px] font-black text-blue-400 uppercase tracking-widest">
+        Soporte y Ajustes
+      </span>
+      <div className="flex gap-1 bg-slate-950 p-1 rounded-xl border border-slate-800">
+        {['neopuff', 'ambu', 'freeflow', 'apagado'].map((m) => {
+          const isAvailable = m === 'apagado' || m === 'freeflow' || selectedEquip.includes(m);
+          return (
+            <button
+              key={m}
+              disabled={!isAvailable}
+              onClick={() => onSelectMode(m)}
+              className={`px-2 py-1.5 rounded-lg text-[8px] font-black uppercase transition-all ${
+                mode === m
+                  ? 'bg-blue-600 text-white shadow-md'
+                  : 'text-slate-500 hover:bg-slate-800 disabled:opacity-20'
+              }`}
+            >
+              {m}
+            </button>
+          );
+        })}
+      </div>
+    </div>
+    <div className="space-y-5">
+      {mode === 'neopuff' && (
+        <>
+          <div>
+            <div className="flex justify-between text-[10px] font-bold text-slate-500 mb-1 uppercase">
+              <span>PIP</span>
+              <span className="text-blue-400 font-black">{pip} cmH2O</span>
+            </div>
+            <input
+              type="range"
+              min="15"
+              max="40"
+              value={pip}
+              onChange={(e) => onChangePip(parseInt(e.target.value, 10))}
+            />
+          </div>
+          <div>
+            <div className="flex justify-between text-[10px] font-bold text-slate-500 mb-1 uppercase">
+              <span>PEEP</span>
+              <span className="text-emerald-400 font-black">{peep} cmH2O</span>
+            </div>
+            <input
+              type="range"
+              min="0"
+              max="10"
+              value={peep}
+              onChange={(e) => onChangePeep(parseInt(e.target.value, 10))}
+            />
+          </div>
+        </>
+      )}
+      {(mode === 'neopuff' || mode === 'ambu' || mode === 'freeflow') && (
+        <>
+          <div>
+            <div className="flex justify-between text-[10px] font-bold text-slate-500 mb-1 uppercase">
+              <span>FiO2</span>
+              <span
+                className={`font-black ${
+                  fio2 === 100 ? 'text-amber-400' : 'text-sky-400'
+                }`}
+              >
+                {fio2}%
+              </span>
+            </div>
+            <input
+              type="range"
+              min="21"
+              max="100"
+              value={fio2}
+              onChange={(e) => onChangeFio2(parseInt(e.target.value, 10))}
+            />
+          </div>
+          <div>
+            <div className="flex justify-between text-[10px] font-bold text-slate-500 mb-1 uppercase">
+              <span>Flujo</span>
+              <span
+                className={
+                  flow < 10 && mode === 'neopuff'
+                    ? 'text-rose-500 font-black'
+                    : 'text-emerald-500 font-black'
+                }
+              >
+                {flow} L/min
+              </span>
+            </div>
+            <input
+              type="range"
+              min="0"
+              max="15"
+              value={flow}
+              onChange={(e) => onChangeFlow(parseInt(e.target.value, 10))}
+            />
+          </div>
+        </>
+      )}
+      {(mode === null || mode === 'apagado') && (
+        <div className="text-[10px] text-slate-500 italic text-center py-4">
+          Soporte apagado. Controles deshabilitados.
+        </div>
+      )}
+    </div>
+  </div>
+);
+
+function VentilationStation({
+  mode,
+  pip,
+  peep,
+  isMaskSealed,
+  isVPPActive,
+  rhythmMsg,
+  guidedMode,
+  ventPressStartRef,
+  isPremature,
+  airway,
+  compressions,
+  onVentStart,
+  onVentEnd,
+  onToggleMaskSeal,
+  onCompress,
+}) {
+  const isAirwayBypassed = airway?.type === 'ett' || airway?.type === 'lma';
+  const effectiveSealed = isAirwayBypassed || isMaskSealed;
+  const cycleCount = compressions?.cycleCountInSequence ?? 0;
+
+  return (
+    <div className="flex flex-col items-center gap-5 py-7 px-4 bg-slate-950/50 rounded-3xl border border-slate-800/50">
+      <div className="flex flex-col md:flex-row items-center justify-center gap-8 w-full">
+        {/* Botones de Ventilación y Masaje Cardíaco (3:1) */}
+        <div className="flex flex-col items-center gap-4">
+          <div className="relative flex items-center gap-5">
+            <div
+              className={`absolute -top-12 left-1/2 -translate-x-1/2 bg-blue-600 text-white px-6 py-2 rounded-2xl text-sm font-black shadow-xl z-10 whitespace-nowrap pointer-events-none transition-all ${
+                rhythmMsg ? 'opacity-100 scale-100' : 'opacity-0 scale-50'
+              }`}
+            >
+              {rhythmMsg}
+            </div>
+
+            {mode === null ? (
+              <div className="w-40 h-40 rounded-full border-8 border-slate-800 bg-slate-900/50 flex items-center justify-center text-[10px] text-slate-500 font-black uppercase text-center p-6 leading-tight">
+                Seleccione
+                <br />
+                Soporte
+              </div>
+            ) : mode === 'apagado' ? (
+              <div className="w-40 h-40 rounded-full border-8 border-slate-800 bg-slate-900/50 flex items-center justify-center text-[10px] text-slate-500 font-black uppercase text-center p-6 leading-tight">
+                Soporte Apagado
+                <br />
+                Eval. Espontánea
+              </div>
+            ) : mode !== 'freeflow' ? (
+              <div className="relative">
+                <button
+                  onMouseDown={onVentStart}
+                  onMouseUp={onVentEnd}
+                  onMouseLeave={onVentEnd}
+                  onTouchStart={onVentStart}
+                  onTouchEnd={onVentEnd}
+                  className={`w-36 h-36 sm:w-40 sm:h-40 rounded-full border-8 transition-all flex flex-col items-center justify-center select-none ${
+                    isVPPActive
+                      ? 'bg-blue-600 scale-95 border-white shadow-inner'
+                      : 'bg-slate-900 border-blue-600 shadow-2xl shadow-blue-500/30'
+                  } ${
+                    !effectiveSealed && mode !== 'neopuff'
+                      ? 'opacity-40 grayscale cursor-not-allowed'
+                      : ''
+                  }`}
+                >
+                  <svg
+                    className={`w-12 h-12 ${isVPPActive ? 'text-white' : 'text-blue-500'}`}
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="2.5"
+                  >
+                    <circle cx="12" cy="12" r="4" />
+                    <path d="M12 2v20M2 12h20" />
+                  </svg>
+                  <span className="text-[9px] font-black uppercase tracking-widest mt-1 text-blue-300">
+                    Ventilar (V)
+                  </span>
+                </button>
+
+                {/* Medidor vertical al costado del botón */}
+                <div className="absolute -right-5 top-1/2 -translate-y-1/2 h-20 w-1.5 bg-slate-800 rounded-full overflow-hidden border border-slate-700">
+                  <div
+                    className="absolute bottom-0 w-full bg-blue-500 transition-all duration-100"
+                    style={{
+                      height: isVPPActive && effectiveSealed ? `${(pip / 40) * 100}%` : '0%',
+                    }}
+                  />
+                </div>
+              </div>
+            ) : (
+              <div className="w-40 h-40 rounded-full border-8 border-slate-800 bg-slate-900/50 flex items-center justify-center text-[10px] text-slate-600 font-black uppercase text-center p-8 leading-tight">
+                O2 Flujo Libre
+                <br />
+                (A Distancia)
+              </div>
+            )}
+
+            {/* Botón Masaje Cardíaco Coordinado (3:1) */}
+            {compressions?.enabled && (
+              <button
+                onClick={onCompress}
+                className="w-32 h-32 sm:w-36 sm:h-36 rounded-full border-8 border-rose-600 bg-slate-900 hover:bg-rose-950/60 active:scale-90 transition-all flex flex-col items-center justify-center shadow-2xl shadow-rose-500/30 select-none"
+              >
+                <svg
+                  className="w-10 h-10 text-rose-500"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2.5"
+                >
+                  <path d="M12 21s-7-4.5-9-9.5C1.5 7.5 4.5 4 8 4c2 0 3.5 1 4 2.5C12.5 5 14 4 16 4c3.5 0 6.5 3.5 5 7.5-2 5-9 9.5-9 9.5z" />
+                </svg>
+                <span className="text-[9px] font-black uppercase tracking-widest mt-1 text-rose-300 text-center leading-tight">
+                  Masaje 3:1 (C)
+                </span>
+              </button>
+            )}
+          </div>
+
+          {/* Indicador de secuencia 3:1 */}
+          {compressions?.enabled && (
+            <div className="flex items-center gap-2 bg-slate-900/90 border border-slate-800 px-4 py-2 rounded-2xl">
+              <span className="text-[8px] font-black uppercase text-slate-400 mr-1">Ciclo 3:1</span>
+              {[1, 2, 3].map((step) => (
+                <span
+                  key={step}
+                  className={`w-6 h-6 rounded-lg flex items-center justify-center text-[9px] font-black transition-all ${
+                    cycleCount >= step
+                      ? 'bg-rose-600 text-white scale-105'
+                      : 'bg-slate-800 text-slate-500'
+                  }`}
+                >
+                  C{step}
+                </span>
+              ))}
+              <span className="text-slate-600 text-xs font-black">→</span>
+              <span
+                className={`w-6 h-6 rounded-lg flex items-center justify-center text-[9px] font-black transition-all ${
+                  cycleCount >= 3
+                    ? 'bg-blue-600 text-white animate-pulse'
+                    : 'bg-slate-800 text-slate-500'
+                }`}
+              >
+                V
+              </span>
+              <span className="text-[8px] font-bold text-slate-500 ml-2">
+                OK: {compressions.validCycles}
+              </span>
+            </div>
+          )}
+        </div>
+
+        {/* Manómetro y botón de sello */}
+        <div className="flex flex-col items-center gap-4">
+          <Manometer
+            mode={mode}
+            isVPPActive={isVPPActive}
+            isMaskSealed={effectiveSealed}
+            pipSetting={pip}
+            peepSetting={peep}
+            guidedMode={guidedMode}
+            ventPressStartRef={ventPressStartRef}
+            isPremature={isPremature}
+          />
+
+          {(mode === 'neopuff' || mode === 'ambu') &&
+            (isAirwayBypassed ? (
+              <div className="px-4 py-2 rounded-full text-[9px] font-black uppercase tracking-widest bg-emerald-600/20 text-emerald-300 border border-emerald-500/40">
+                {airway.type === 'ett' ? 'TET Asegurado (Sello N/A)' : 'M. Laríngea Sellada'} ✓
+              </div>
+            ) : (
+              <button
+                onClick={onToggleMaskSeal}
+                className={`px-5 py-2 rounded-full text-[9px] font-black uppercase tracking-widest transition-all select-none cursor-pointer ${
+                  isMaskSealed
+                    ? 'bg-emerald-600 text-white shadow-lg'
+                    : 'bg-slate-800 text-slate-400 border border-slate-700 hover:bg-slate-700'
+                }`}
+              >
+                {isMaskSealed ? 'Mascarilla Sellada ✓' : 'Sellar Mascarilla'}
+              </button>
+            ))}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// === src/components/Debriefing.jsx ===
+const CheckCircle2 = ({ size = 18 }) => (
+  <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+    <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14" />
+    <polyline points="22 4 12 14.01 9 11.01" />
+  </svg>
+);
+
+const XCircle = ({ size = 18 }) => (
+  <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+    <circle cx="12" cy="12" r="10" />
+    <line x1="15" y1="9" x2="9" y2="15" />
+    <line x1="9" y1="9" x2="15" y2="15" />
+  </svg>
+);
+
+const AlertCircle = ({ size = 18 }) => (
+  <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+    <circle cx="12" cy="12" r="10" />
+    <line x1="12" y1="8" x2="12" y2="12" />
+    <line x1="12" y1="16" x2="12.01" y2="16" />
+  </svg>
+);
+
+function Debriefing({ simState }) {
+  const {
+    caseData,
+    setupStatus,
+    timestamps: t,
+    thermalActions,
+    pneumo,
+    temp,
+    minTemp,
+    sopaSteps,
+    sopaSequenceCorrect,
+    airway,
+    cdhState,
+    compressions,
+    vascular,
+  } = simState;
+
+  const isPremature = caseData?.eg < 32;
+  const rubric = [];
+
+  // 1. Control Térmico (Meta NRP 36.5 - 37.5°C)
+  if (!setupStatus.heat) {
+    rubric.push({
+      text: 'Termorregulación: No encendiste la Cuna Radiante en la preparación.',
+      pass: false,
+    });
+  } else {
+    rubric.push({
+      text: 'Termorregulación: Cuna Radiante encendida antes del nacimiento.',
+      pass: true,
+    });
+  }
+
+  if (minTemp < 36.0) {
+    rubric.push({
+      text: `Hipotermia registrada (mín: ${minTemp.toFixed(1)}°C, final: ${temp.toFixed(1)}°C). Meta NRP: 36.5-37.5°C.`,
+      pass: false,
+    });
+  } else if (temp >= 36.5 && temp <= 37.5) {
+    rubric.push({
+      text: `Normotermia NRP lograda (${temp.toFixed(1)}°C; rango 36.5-37.5°C).`,
+      pass: true,
+    });
+  } else {
+    rubric.push({
+      text: `Temperatura limítrofe (${temp.toFixed(1)}°C). Vigilar meta estricta 36.5-37.5°C.`,
+      pass: 'partial',
+    });
+  }
+
+  if (isPremature) {
+    if (thermalActions.includes('secar')) {
+      rubric.push({
+        text: 'Error crítico: Secaste a un prematuro <32s. Causa hipotermia severa.',
+        pass: false,
+      });
+    }
+    if (t.bolsa_poli) {
+      rubric.push({
+        text:
+          t.bolsa_poli <= 45
+            ? `Bolsa de Polietileno precoz (${formatSimTime(t.bolsa_poli)}).`
+            : `Bolsa de Polietileno aplicada tarde (${formatSimTime(t.bolsa_poli)}). Ideal < 45s.`,
+        pass: t.bolsa_poli <= 45 ? true : 'partial',
+      });
+    } else {
+      rubric.push({
+        text: 'Falta crítica: No usaste Bolsa de Polietileno en prematuro <32s.',
+        pass: false,
+      });
+    }
+    rubric.push({
+      text: t.gorro
+        ? `Gorro térmico colocado (${formatSimTime(t.gorro)}).`
+        : 'Omisión: No colocaste gorro térmico en prematuro <32s.',
+      pass: Boolean(t.gorro),
+    });
+  } else {
+    rubric.push({
+      text:
+        t.secar && t.secar <= 40
+          ? `Pasos iniciales: Secado adecuado (${formatSimTime(t.secar)}).`
+          : 'Pasos iniciales: Retraso u omisión en secado/estimulación.',
+      pass: Boolean(t.secar && t.secar <= 40),
+    });
+  }
+
+  // 2. Posición de Olfateo
+  rubric.push({
+    text:
+      t.posicionar && t.posicionar <= 50
+        ? `Vía aérea: Posición de olfateo temprana (${formatSimTime(t.posicionar)}).`
+        : 'Vía aérea: Retraso u omisión en posición de olfateo.',
+    pass: t.posicionar && t.posicionar <= 50 ? true : 'partial',
+  });
+
+  // 3. Caso específico HDC vs Minuto de Oro VPP
+  if (caseData?.caseType === 'cdh') {
+    if (cdhState.bagMaskVentUsedBeforeEtt) {
+      rubric.push({
+        text: 'Manejo HDC: Se aplicó VPP con bolsa-máscara antes de intubar, distendiendo el estómago intratorácico.',
+        pass: false,
+      });
+    } else {
+      rubric.push({
+        text: 'Manejo HDC excelente: Se evitó VPP con bolsa-máscara y se priorizó vía aérea definitiva.',
+        pass: true,
+      });
+    }
+    rubric.push({
+      text:
+        airway.type === 'ett' && airway.airwayVerified
+          ? 'Manejo HDC: Intubación endotraqueal y verificación completadas.'
+          : 'Manejo HDC: Faltó intubación endotraqueal verificada.',
+      pass: airway.type === 'ett' && airway.airwayVerified,
+    });
+  } else {
+    if (t.vpp_start !== undefined) {
+      const passVpp = t.vpp_start <= 60 ? true : t.vpp_start <= 75 ? 'partial' : false;
+      rubric.push({
+        text:
+          t.vpp_start <= 60
+            ? `Minuto de oro: VPP iniciada a tiempo (${formatSimTime(t.vpp_start)}).`
+            : `Minuto de oro: VPP iniciada tarde (${formatSimTime(t.vpp_start)}). Meta < 60s.`,
+        pass: passVpp,
+      });
+    } else {
+      rubric.push({
+        text: 'Falta crítica: No se administró Presión Positiva (VPP).',
+        pass: false,
+      });
+    }
+  }
+
+  // 4. MR. SOPA Secuencial
+  if (sopaSteps.length > 0) {
+    rubric.push({
+      text: sopaSequenceCorrect
+        ? `MR. SOPA: Secuencia ordenada (${sopaSteps.join(' → ')}).`
+        : `MR. SOPA: Pasos ejecutados fuera de secuencia (${sopaSteps.join(' → ')}).`,
+      pass: sopaSequenceCorrect ? true : 'partial',
+    });
+  }
+  if (caseData?.caseType === 'mas') {
+    const cleared = sopaSteps.includes('S') && sopaSteps.includes('O');
+    rubric.push({
+      text: cleared
+        ? 'Manejo SAM: Desobstrucción efectiva con Succión (S) y Boca abierta (O).'
+        : 'Manejo SAM: Faltó completar S + O para despejar secreciones/meconio.',
+      pass: cleared,
+    });
+  }
+  if (caseData?.caseType === 'hypovolemic_shock') {
+    const sealedMr = (sopaSteps.includes('M') && sopaSteps.includes('R')) || airway.airwayVerified;
+    rubric.push({
+      text: sealedMr
+        ? 'Correctivos VPP: Fuga de mascarilla resuelta (M + R o vía aérea asegurada).'
+        : 'Correctivos VPP: Faltó resolver fuga inicial (M + R).',
+      pass: sealedMr,
+    });
+  }
+
+  // 5. Vía Aérea Avanzada y Verificación
+  if (airway.type === 'ett') {
+    rubric.push({
+      text: airway.airwayVerified
+        ? 'Vía Aérea: TET calibrado, verificado (CO2 amarillo + auscultación simétrica) y fijado.'
+        : 'Vía Aérea: TET insertado pero faltó completar verificación clínica y fijación.',
+      pass: airway.airwayVerified,
+    });
+  }
+
+  // 6. Compresiones Torácicas (3:1)
+  if (compressions.totalCompressions > 0 || t.compressions_start !== undefined) {
+    const cleanStart = !compressions.startedWithoutFio2100 && !compressions.startedWithoutAirway;
+    rubric.push({
+      text: cleanStart
+        ? 'Compresiones Torácicas: Iniciadas con FiO2 100% y vía aérea asegurada.'
+        : 'Compresiones Torácicas: Iniciadas sin FiO2 100% y/o sin vía aérea asegurada.',
+      pass: cleanStart,
+    });
+
+    const coordOk = compressions.validCycles > 0 && compressions.validCycles >= compressions.badCycles;
+    rubric.push({
+      text: `Técnica 3:1: ${compressions.validCycles} ciclos coordinados válidos / ${compressions.badCycles} descoordinados.`,
+      pass: coordOk ? true : compressions.validCycles > 0 ? 'partial' : false,
+    });
+  }
+
+  // 7. Acceso Vascular (CVU) y Farmacología
+  if (vascular.cvuPlaced) {
+    rubric.push({
+      text: `Acceso Vascular: CVU instalado correctamente (${formatSimTime(t.cvu_placed ?? 0)}).`,
+      pass: true,
+    });
+  }
+
+  if (vascular.adrenaline.doses.length > 0) {
+    const hasOverdose = vascular.adrenaline.doses.some((d) => d.status === 'overdose');
+    const hasUnderdose = vascular.adrenaline.doses.some((d) => d.status === 'underdose');
+    const hasCorrect = vascular.adrenaline.doses.some((d) => d.status === 'correct');
+    const ivUnflushed = vascular.adrenaline.doses.some(
+      (d) => d.route === 'iv' && d.status === 'correct' && !d.flushed
+    );
+
+    if (hasOverdose) {
+      rubric.push({
+        text: 'Farmacología CRÍTICA: Sobredosis de Adrenalina administrada para el peso del paciente.',
+        pass: false,
+      });
+    } else if (hasCorrect && !ivUnflushed && !hasUnderdose) {
+      rubric.push({
+        text: 'Farmacología: Dosis de Adrenalina exacta según peso y vía (con lavado 3 mL SF si fue IV).',
+        pass: true,
+      });
+    } else {
+      rubric.push({
+        text: ivUnflushed
+          ? 'Farmacología: Adrenalina IV sin lavado obligatorio de 3 mL SF.'
+          : 'Farmacología: Dosis de Adrenalina subóptima para el peso.',
+        pass: 'partial',
+      });
+    }
+  }
+
+  if (caseData?.caseType === 'hypovolemic_shock') {
+    const volOk = vascular.cvuPlaced && vascular.volumeBolus.status === 'correct';
+    rubric.push({
+      text: volOk
+        ? `Manejo DPPNI: CVU + Bolo Suero Fisiológico 10 mL/kg (${vascular.volumeBolus.totalMl} mL) administrado.`
+        : 'Manejo DPPNI: Faltó instalar CVU y/o administrar bolo exacto de SF 0.9% (10 mL/kg).',
+      pass: volOk,
+    });
+  }
+
+  // 8. Surfactante en <32s
+  if (isPremature) {
+    rubric.push({
+      text: t.surfactante
+        ? 'Manejo SDR: Surfactante administrado.'
+        : 'Manejo SDR: Se omitió Surfactante esencial en prematuro <32s.',
+      pass: Boolean(t.surfactante),
+    });
+  }
+
+  // 9. Neumotórax / Pleurocentesis
+  if (pneumo.left >= 1 || pneumo.right >= 1) {
+    rubric.push({
+      text: 'Falta Crítica: Causaste barotrauma/neumotórax por presiones altas o tiempos prolongados.',
+      pass: false,
+    });
+    if (pneumo.left === 3 || pneumo.right === 3) {
+      rubric.push({
+        text: 'Salvataje: Diagnosticaste y drenaste el neumotórax instalando trampa de agua.',
+        pass: true,
+      });
+    } else if (pneumo.left === 2 || pneumo.right === 2) {
+      rubric.push({
+        text: 'Riesgo: Evacuaste aire pero no instalaste trampa de agua (sistema inestable).',
+        pass: 'partial',
+      });
+    } else {
+      rubric.push({
+        text: 'Falta: No resolviste el Neumotórax a Tensión.',
+        pass: false,
+      });
+    }
+  }
+
+  return (
+    <div className="w-full mt-6 bg-slate-950 p-6 rounded-3xl border border-slate-800 text-left max-h-72 overflow-y-auto">
+      <h3 className="text-sm font-black text-blue-400 uppercase tracking-widest mb-4 border-b border-blue-900/50 pb-2">
+        Auditoría Clínica (AHA / NRP 8ª Ed.)
+      </h3>
+      <ul className="space-y-3">
+        {rubric.map((r, i) => (
+          <li key={i} className="flex gap-3 items-start">
+            <span
+              className={
+                r.pass === true
+                  ? 'text-emerald-500'
+                  : r.pass === false
+                  ? 'text-rose-500'
+                  : 'text-amber-500'
+              }
+            >
+              {r.pass === true ? (
+                <CheckCircle2 />
+              ) : r.pass === false ? (
+                <XCircle />
+              ) : (
+                <AlertCircle />
+              )}
+            </span>
+            <span
+              className={`text-[11px] leading-snug font-medium ${
+                r.pass === true
+                  ? 'text-emerald-100'
+                  : r.pass === false
+                  ? 'text-rose-200'
+                  : 'text-amber-100'
+              }`}
+            >
+              {r.text}
+            </span>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
+// === src/components/modals/MrsopaModal.jsx ===
+const SOPA_ITEMS = [
+  { id: 'M', n: 'Máscara', d: 'Ajustar sello facial hermético sobre nariz y boca.' },
+  { id: 'R', n: 'Reposición', d: 'Alinear cabeza en posición de olfateo.' },
+  { id: 'S', n: 'Succión', d: 'Aspirar secreciones: boca y luego nariz.' },
+  { id: 'O', n: 'Open (Boca Abierta)', d: 'Abrir ligeramente la boca y elevar mandíbula.' },
+  { id: 'P', n: 'Presión', d: 'Aumentar PIP progresivamente a 25-30 cmH2O.' },
+  { id: 'A', n: 'Vía Alternativa', d: 'Considerar Intubación ET o Máscara Laríngea.' },
+];
+
+function MrsopaModal({
+  sopaSteps,
+  obstruction,
+  guidedMode,
+  onSelectStep,
+  onOpenAirway,
+  onClose,
+}) {
+  const getGuidedObstructionTip = () => {
+    if (!guidedMode) return null;
+    if (obstruction?.maskLeak) {
+      return 'Fuga de mascarilla detectada: ejecuta M (Máscara) y R (Reposición) para restaurar el sello.';
+    }
+    if (obstruction?.secretions) {
+      return 'Obstrucción por secreciones/meconio: ejecuta S (Succión) y O (Boca abierta) para despejar la vía aérea.';
+    }
+    if (obstruction?.lowCompliance) {
+      return 'Baja distensibilidad pulmonar (<32s): requiere P (subir PIP a 25-30 cmH2O) o A (Vía aérea alternativa).';
+    }
+    return null;
+  };
+
+  const tip = getGuidedObstructionTip();
+
+  return (
+    <div className="fixed inset-0 z-[100] bg-black/95 backdrop-blur-md flex items-center justify-center p-6 text-slate-900">
+      <div className="bg-white rounded-[3rem] p-8 sm:p-10 max-w-xl w-full shadow-2xl max-h-[92vh] overflow-y-auto">
+        <h3 className="text-2xl font-black mb-4 uppercase text-center tracking-widest">
+          Correctivos: MR. SOPA
+        </h3>
+
+        {tip && (
+          <div className="mb-5 bg-amber-50 border-2 border-amber-400 rounded-2xl p-3 text-xs font-bold text-amber-900 flex items-start gap-2">
+            <span>💡</span>
+            <span>{tip}</span>
+          </div>
+        )}
+
+        <div className="space-y-3">
+          {SOPA_ITEMS.map((it) => {
+            const done = sopaSteps.includes(it.id);
+            return (
+              <button
+                key={it.id}
+                onClick={() => {
+                  onSelectStep(it.id);
+                  if (it.id === 'A' && onOpenAirway) {
+                    onOpenAirway();
+                  }
+                }}
+                className={`flex items-center gap-4 w-full p-4 rounded-3xl border-2 transition-all active:scale-95 ${
+                  done
+                    ? 'bg-emerald-50 border-emerald-500'
+                    : 'bg-slate-50 border-slate-100 hover:bg-slate-100'
+                }`}
+              >
+                <span
+                  className={`w-12 h-12 shrink-0 rounded-2xl flex items-center justify-center font-black text-xl ${
+                    done ? 'bg-emerald-500 text-white' : 'bg-slate-200 text-slate-500'
+                  }`}
+                >
+                  {it.id}
+                </span>
+                <div className="text-left">
+                  <p className="text-sm font-bold text-slate-900 leading-none mb-1">{it.n}</p>
+                  <p className="text-[10px] text-slate-500">{it.d}</p>
+                </div>
+              </button>
+            );
+          })}
+        </div>
+
+        <button
+          onClick={onClose}
+          className="w-full mt-8 bg-slate-900 text-white py-5 rounded-3xl font-black uppercase tracking-widest hover:bg-slate-800 transition-colors"
+        >
+          Cerrar y Re-evaluar VPP
+        </button>
+      </div>
+    </div>
+  );
+}
+
+// === src/components/modals/AirwayModal.jsx ===
+function AirwayModal({
+  caseData,
+  selectedEquip,
+  airway,
+  guidedMode,
+  onAirwayAction,
+  onClose,
+}) {
+  const idealDepth = caseData?.idealDepthCm ?? 8.5;
+  // Por defecto inicia 1.0 cm profundo para que si no mide (Peso + 6 cm), quede monobronquial derecho y deba verificar
+  const [selectedDepth, setSelectedDepth] = useState(Number((idealDepth + 1.0).toFixed(1)));
+  const [auscultationMsg, setAuscultationMsg] = useState('');
+
+  useEffect(() => {
+    setSelectedDepth(Number(((caseData?.idealDepthCm ?? 8.5) + 1.0).toFixed(1)));
+    setAuscultationMsg('');
+  }, [caseData?.id]);
+
+  const handleAuscultate = () => {
+    onAirwayAction({ step: 'auscultate' });
+    if (airway.ettPosition === 'right_mainstem') {
+      setAuscultationMsg(
+        'Murmullo vesicular SOLO en hemitórax DERECHO; ausente en hemitórax IZQUIERDO (Tubo monobronquial derecho).'
+      );
+    } else if (caseData?.caseType === 'cdh') {
+      setAuscultationMsg(
+        'Entrada de aire franca a DERECHA, disminuida a IZQUIERDA (esperado en HDC). Epigastrio silente.'
+      );
+    } else {
+      setAuscultationMsg('Murmullo vesicular simétrico bilateral. Epigastrio silente.');
+    }
+  };
+
+  const handlePullBack = () => {
+    onAirwayAction({ step: 'pull_back_1cm' });
+    setAuscultationMsg(
+      caseData?.caseType === 'cdh'
+        ? 'TET retirado 1 cm: ventilación derecha franca, epigastrio silente.'
+        : 'TET retirado 1 cm: murmullo vesicular simétrico bilateral confirmado.'
+    );
+  };
+
+  const isEttInserted = airway.type === 'ett';
+  const canFix =
+    isEttInserted &&
+    airway.co2Verified &&
+    airway.auscultationVerified &&
+    airway.ettPosition === 'tracheal';
+
+  return (
+    <div className="fixed inset-0 z-[100] bg-black/95 backdrop-blur-md flex items-center justify-center p-4 sm:p-6 text-slate-100">
+      <div className="bg-slate-900 p-6 sm:p-10 rounded-[3rem] border border-slate-800 max-w-3xl w-full shadow-2xl max-h-[92vh] overflow-y-auto">
+        <div className="flex justify-between items-center mb-6">
+          <div>
+            <h3 className="text-xl sm:text-2xl font-black uppercase tracking-widest text-blue-400">
+              Vía Aérea Avanzada
+            </h3>
+            <p className="text-[11px] text-slate-400 font-bold mt-1">
+              RN {caseData?.eg} semanas • Peso estimado: {caseData?.weightGrams} g (
+              {caseData?.weightKg} kg)
+            </p>
+          </div>
+          <button
+            onClick={onClose}
+            className="text-rose-500 font-bold uppercase text-xs hover:text-rose-400"
+          >
+            Cerrar
+          </button>
+        </div>
+
+        {guidedMode && (
+          <div className="mb-6 bg-slate-950 border border-slate-800 rounded-2xl p-4">
+            <p className="text-[10px] font-black text-blue-400 uppercase tracking-widest mb-2">
+              Guía Calibre TET (NRP 8ª Ed.)
+            </p>
+            <div className="grid grid-cols-3 gap-2 text-[10px]">
+              {GUIDELINES.ettSizing.slice(0, 3).map((g) => (
+                <div key={g.id} className="bg-slate-900 p-2 rounded-xl border border-slate-800">
+                  <div className="font-black text-white">TET {g.size}</div>
+                  <div className="text-slate-400">
+                    {g.weight} ({g.eg})
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-6 text-left">
+          {/* Opción A: Intubación Endotraqueal */}
+          <div className="space-y-4 bg-slate-950/60 p-5 rounded-3xl border border-slate-800">
+            <p className="text-[10px] font-black text-blue-500 uppercase border-b border-blue-900/50 pb-2 tracking-widest">
+              Opción A: Intubación Endotraqueal
+            </p>
+
+            {/* Paso 1: Laringoscopio */}
+            <button
+              disabled={!selectedEquip.includes('laringo')}
+              onClick={() => onAirwayAction({ step: 'laryngoscope' })}
+              className={`w-full p-3.5 rounded-2xl text-[10px] font-bold uppercase transition-colors ${
+                airway.laryngoscopeUsed
+                  ? 'bg-emerald-600/20 border border-emerald-500 text-emerald-300'
+                  : 'bg-slate-800 hover:bg-blue-600 disabled:opacity-30'
+              }`}
+            >
+              1. Laringoscopio {airway.laryngoscopeUsed ? '✓ (Glotis visible)' : ''}
+            </button>
+
+            {/* Profundidad de inserción */}
+            <div className="bg-slate-900 p-3 rounded-2xl border border-slate-800">
+              <div className="flex justify-between items-center text-[10px] font-bold mb-1">
+                <span className="text-slate-400 uppercase">Profundidad en comisura</span>
+                <span className="text-blue-400 font-black monitor-font">
+                  {selectedDepth.toFixed(1)} cm
+                </span>
+              </div>
+              <input
+                type="range"
+                min="6.0"
+                max="11.5"
+                step="0.1"
+                value={selectedDepth}
+                disabled={isEttInserted}
+                onChange={(e) => setSelectedDepth(parseFloat(e.target.value))}
+              />
+              <div className="flex justify-between text-[9px] text-slate-500 mt-1">
+                <span>6.0 cm</span>
+                <span>Regla NRP: Peso(kg) + 6 cm</span>
+                <span>11.5 cm</span>
+              </div>
+            </div>
+
+            {/* Paso 2: Selección de Tubo */}
+            <div>
+              <p className="text-[9px] font-black text-slate-400 uppercase mb-2">
+                2. Seleccionar Calibre TET e Insertar
+              </p>
+              <div className="grid grid-cols-4 gap-2">
+                {['tubo_25', 'tubo_30', 'tubo_35', 'tubo_40'].map((t) => {
+                  const hasTube = selectedEquip.includes(t);
+                  const isSelected = airway.ettSize === t;
+                  const label = (parseInt(t.split('_')[1], 10) / 10).toFixed(1);
+                  return (
+                    <button
+                      key={t}
+                      disabled={!hasTube || !airway.laryngoscopeUsed || isEttInserted}
+                      onClick={() =>
+                        onAirwayAction({
+                          step: 'insert_ett',
+                          tubeId: t,
+                          depthCm: selectedDepth,
+                        })
+                      }
+                      className={`p-3 rounded-xl text-[10px] font-black uppercase transition-colors ${
+                        isSelected
+                          ? 'bg-blue-600 text-white border border-blue-400'
+                          : 'bg-slate-800 hover:bg-blue-600 disabled:opacity-30'
+                      }`}
+                    >
+                      {label}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            {/* Paso 3: Verificación Clínica Obligatoria */}
+            {isEttInserted && (
+              <div className="space-y-3 pt-2 border-t border-slate-800">
+                <p className="text-[10px] font-black text-amber-400 uppercase tracking-widest">
+                  3. Verificación Clínica Obligatoria
+                </p>
+
+                {/* Detector Colorimétrico CO2 */}
+                <button
+                  onClick={() => onAirwayAction({ step: 'verify_co2' })}
+                  className={`w-full p-3.5 rounded-2xl border-2 flex items-center justify-between transition-all ${
+                    airway.co2Verified
+                      ? 'bg-amber-400/20 border-amber-400 text-amber-200'
+                      : 'bg-purple-900/40 border-purple-500 text-purple-200 hover:bg-purple-900/60'
+                  }`}
+                >
+                  <span className="text-[10px] font-black uppercase">
+                    Detector Colorimétrico CO2
+                  </span>
+                  <span
+                    className={`px-3 py-1 rounded-full text-[9px] font-black uppercase ${
+                      airway.co2Verified
+                        ? 'bg-amber-400 text-slate-950'
+                        : 'bg-purple-600 text-white'
+                    }`}
+                  >
+                    {airway.co2Verified ? 'AMARILLO (CO2 +)' : 'PÚRPURA → Verificar'}
+                  </span>
+                </button>
+
+                {/* Auscultación Simétrica */}
+                <button
+                  onClick={handleAuscultate}
+                  className={`w-full p-3.5 rounded-2xl border text-[10px] font-black uppercase transition-all ${
+                    airway.auscultationVerified
+                      ? 'bg-emerald-600/20 border-emerald-500 text-emerald-300'
+                      : 'bg-slate-800 border-slate-700 hover:bg-slate-700 text-white'
+                  }`}
+                >
+                  Auscultar Tórax Simétrico y Epigastrio
+                </button>
+
+                {auscultationMsg && (
+                  <div
+                    className={`p-3 rounded-xl text-[11px] font-bold border ${
+                      airway.ettPosition === 'right_mainstem'
+                        ? 'bg-rose-950/60 border-rose-500/60 text-rose-200'
+                        : 'bg-emerald-950/60 border-emerald-500/50 text-emerald-200'
+                    }`}
+                  >
+                    {auscultationMsg}
+                  </div>
+                )}
+
+                {airway.ettPosition === 'right_mainstem' && (
+                  <button
+                    onClick={handlePullBack}
+                    className="w-full p-3.5 bg-amber-600 hover:bg-amber-500 text-white rounded-2xl text-[10px] font-black uppercase tracking-widest animate-pulse"
+                  >
+                    Retirar TET 1 cm (Actual: {airway.ettDepthCm?.toFixed(1)} cm)
+                  </button>
+                )}
+
+                {/* Paso 4: Fijar */}
+                <button
+                  disabled={!canFix || airway.airwayVerified}
+                  onClick={() => onAirwayAction({ step: 'confirm_fix' })}
+                  className={`w-full p-4 rounded-2xl text-[10px] font-black uppercase tracking-widest transition-colors ${
+                    airway.airwayVerified
+                      ? 'bg-emerald-600 text-white'
+                      : 'bg-blue-600 hover:bg-blue-500 text-white disabled:opacity-30'
+                  }`}
+                >
+                  {airway.airwayVerified
+                    ? '4. TET Verificado y Fijado ✓'
+                    : '4. Fijar TET y Confirmar Vía Aérea'}
+                </button>
+              </div>
+            )}
+          </div>
+
+          {/* Opción B: Máscara Laríngea y Descompresión Gástrica */}
+          <div className="space-y-4 bg-slate-950/60 p-5 rounded-3xl border border-slate-800 flex flex-col justify-between">
+            <div className="space-y-4">
+              <p className="text-[10px] font-black text-amber-500 uppercase border-b border-amber-900/50 pb-2 tracking-widest">
+                Opción B: Máscara Laríngea / Sonda OG
+              </p>
+              <button
+                disabled={!selectedEquip.includes('ml') || airway.type === 'ett'}
+                onClick={() => onAirwayAction({ step: 'insert_lma' })}
+                className={`w-full p-4 rounded-2xl text-[10px] font-bold uppercase transition-colors ${
+                  airway.type === 'lma'
+                    ? 'bg-emerald-600 text-white'
+                    : 'bg-slate-800 hover:bg-amber-600 disabled:opacity-30'
+                }`}
+              >
+                {airway.type === 'lma' ? 'Máscara Laríngea Sellada ✓' : 'Insertar M. Laríngea'}
+              </button>
+
+              {selectedEquip.includes('sonda_og') && (
+                <button
+                  disabled={airway.ogTubePlaced}
+                  onClick={() => onAirwayAction({ step: 'place_og' })}
+                  className={`w-full p-4 rounded-2xl text-[10px] font-bold uppercase transition-colors ${
+                    airway.ogTubePlaced
+                      ? 'bg-emerald-600/30 border border-emerald-500 text-emerald-300'
+                      : 'bg-slate-800 hover:bg-teal-600'
+                  }`}
+                >
+                  {airway.ogTubePlaced
+                    ? 'Sonda Orogástrica Colocada ✓'
+                    : 'Colocar Sonda Orogástrica (Descompresión)'}
+                </button>
+              )}
+            </div>
+
+            <div className="bg-slate-900 p-4 rounded-2xl border border-slate-800 text-[11px] text-slate-400 space-y-1">
+              <p className="font-black text-slate-300 uppercase text-[9px]">Notas Clínicas NRP</p>
+              <p>• Una vez verificado el TET, el sello facial deja de ser necesario.</p>
+              <p>• En Hernia Diafragmática (HDC), intubar de inmediato sin VPP previa con máscara.</p>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// === src/components/modals/PleurocentesisModal.jsx ===
+function PleurocentesisModal({
+  pleuroState,
+  setPleuroState,
+  selectedEquip,
+  onPuncture,
+  onToggleValve,
+  onSyringeAction,
+  onConnectTrap,
+  onClose,
+}) {
+  return (
+    <div className="fixed inset-0 z-[100] bg-black/95 backdrop-blur-md flex items-center justify-center p-6 text-slate-900">
+      <div className="bg-slate-900 rounded-[3rem] p-8 sm:p-10 max-w-2xl w-full shadow-2xl border border-slate-800 relative max-h-[92vh] overflow-y-auto">
+        <button
+          onClick={onClose}
+          className="absolute top-6 right-6 text-slate-500 hover:text-rose-500 font-black text-xs uppercase tracking-widest"
+        >
+          Cerrar
+        </button>
+        <h3 className="text-2xl font-black mb-8 uppercase text-center tracking-widest text-rose-500">
+          Pleurocentesis Urgencia
+        </h3>
+
+        {pleuroState.step === 'site' && (
+          <div className="space-y-6">
+            <p className="text-center text-slate-400 text-sm">
+              Selecciona el hemitórax colapsado (según simetría en monitor).
+            </p>
+            <div className="flex gap-4 mb-8">
+              <button
+                onClick={() => setPleuroState((p) => ({ ...p, side: 'right' }))}
+                className={`flex-1 p-4 rounded-2xl border-2 font-black uppercase transition-all ${
+                  pleuroState.side === 'right'
+                    ? 'bg-blue-600 border-blue-400 text-white'
+                    : 'bg-slate-800 border-slate-700 text-slate-500'
+                }`}
+              >
+                Derecho
+              </button>
+              <button
+                onClick={() => setPleuroState((p) => ({ ...p, side: 'left' }))}
+                className={`flex-1 p-4 rounded-2xl border-2 font-black uppercase transition-all ${
+                  pleuroState.side === 'left'
+                    ? 'bg-blue-600 border-blue-400 text-white'
+                    : 'bg-slate-800 border-slate-700 text-slate-500'
+                }`}
+              >
+                Izquierdo
+              </button>
+            </div>
+
+            {pleuroState.side && (
+              <>
+                <div className="grid grid-cols-2 md:grid-cols-4 gap-2 mb-6">
+                  {selectedEquip
+                    .filter((id) => id.includes('branula'))
+                    .map((id) => (
+                      <button
+                        key={id}
+                        onClick={() => setPleuroState((p) => ({ ...p, selectedBranula: id }))}
+                        className={`p-3 rounded-xl border-2 text-[10px] font-black uppercase transition-all ${
+                          pleuroState.selectedBranula === id
+                            ? 'bg-emerald-600 border-emerald-400 text-white'
+                            : 'bg-slate-800 border-slate-700 text-slate-400'
+                        }`}
+                      >
+                        {getEquipmentName(id)}
+                      </button>
+                    ))}
+                </div>
+
+                {pleuroState.selectedBranula && (
+                  <div className="w-full h-72 bg-rose-50 rounded-2xl relative border-4 border-rose-200 flex flex-col overflow-hidden">
+                    <div className="flex text-[8px] font-black text-rose-300 uppercase tracking-widest text-center border-b border-rose-200 shrink-0">
+                      <div className="w-1/3 py-1.5 border-r border-rose-200">
+                        Medial (Esternón)
+                      </div>
+                      <div className="w-1/3 py-1.5 border-r border-rose-200 text-rose-500">
+                        Medio-Clavicular
+                      </div>
+                      <div className="w-1/3 py-1.5">Lateral (Axila)</div>
+                    </div>
+
+                    {[1, 2, 3, 4, 5].map((rib) => (
+                      <React.Fragment key={rib}>
+                        <div className="w-full h-3 bg-slate-300 flex items-center justify-center text-[7px] font-bold text-slate-500 shadow-sm shrink-0 relative z-10">
+                          Costilla {rib}
+                        </div>
+                        <div className="w-full flex-1 flex">
+                          <button
+                            onClick={() => onPuncture('medial')}
+                            className="w-1/3 h-full hover:bg-rose-500/30 border-r border-rose-200/50 transition-colors flex items-center justify-center group relative z-20"
+                          >
+                            <span className="opacity-0 group-hover:opacity-100 text-[6px] font-bold text-rose-600 text-center">
+                              Riesgo Mamaria
+                              <br />
+                              /Corazón
+                            </span>
+                          </button>
+                          <div className="w-1/3 h-full flex flex-col border-r border-rose-200/50">
+                            <button
+                              onClick={() => onPuncture('van')}
+                              className="flex-1 hover:bg-rose-500/50 transition-colors flex items-center justify-center group z-20"
+                            >
+                              <span className="opacity-0 group-hover:opacity-100 text-[6px] font-bold text-white">
+                                Borde Inf C{rib}
+                              </span>
+                            </button>
+                            <button
+                              onClick={() => onPuncture(rib === 2 ? 'perfect' : 'wrong_space')}
+                              className="flex-1 hover:bg-emerald-500/50 transition-colors flex items-center justify-center group z-20"
+                            >
+                              <span className="opacity-0 group-hover:opacity-100 text-[6px] font-bold text-white">
+                                Borde Sup C{rib + 1}
+                              </span>
+                            </button>
+                          </div>
+                          <button
+                            onClick={() => onPuncture('lateral')}
+                            className="w-1/3 h-full hover:bg-rose-500/30 transition-colors flex items-center justify-center group relative z-20"
+                          >
+                            <span className="opacity-0 group-hover:opacity-100 text-[6px] font-bold text-rose-600 text-center">
+                              Ineficaz
+                              <br />
+                              /Lesión Axilar
+                            </span>
+                          </button>
+                        </div>
+                      </React.Fragment>
+                    ))}
+                    <div className="w-full h-3 bg-slate-300 flex items-center justify-center text-[7px] font-bold text-slate-500 shadow-sm shrink-0">
+                      Costilla 6
+                    </div>
+                  </div>
+                )}
+              </>
+            )}
+          </div>
+        )}
+
+        {pleuroState.step === 'evac' && (
+          <div className="space-y-6">
+            <div className="bg-slate-950 p-6 rounded-2xl border border-slate-800 text-center relative overflow-hidden">
+              <div
+                className="absolute left-0 bottom-0 w-full bg-blue-500/20 transition-all duration-500"
+                style={{ height: `${pleuroState.pleuraAir}%` }}
+              />
+              <h4 className="text-blue-400 font-black uppercase text-sm mb-2 relative z-10">
+                Volumen Pleural Restante
+              </h4>
+              <span className="text-4xl font-black text-white relative z-10">
+                {pleuroState.pleuraAir}%
+              </span>
+            </div>
+
+            {!pleuroState.selectedSyringe && (
+              <div className="grid grid-cols-2 md:grid-cols-4 gap-2 mb-6">
+                {selectedEquip
+                  .filter((id) => id.includes('jeringa'))
+                  .map((id) => (
+                    <button
+                      key={id}
+                      onClick={() => setPleuroState((p) => ({ ...p, selectedSyringe: id }))}
+                      className="p-3 rounded-xl border-2 border-slate-700 bg-slate-800 text-[10px] font-black uppercase text-slate-400 hover:bg-slate-700"
+                    >
+                      Conectar {getEquipmentName(id)}
+                    </button>
+                  ))}
+              </div>
+            )}
+
+            {pleuroState.selectedSyringe && (
+              <div className="flex items-center justify-center gap-6 bg-slate-800 p-6 rounded-3xl">
+                <div className="flex flex-col items-center gap-2">
+                  <span className="text-[10px] font-bold text-slate-400 uppercase">
+                    Llave 3 Pasos
+                  </span>
+                  <button
+                    onClick={onToggleValve}
+                    className={`w-20 h-20 rounded-full border-4 font-black text-[10px] uppercase transition-colors ${
+                      pleuroState.valveTo === 'patient'
+                        ? 'bg-rose-500 border-rose-300 text-white'
+                        : 'bg-emerald-500 border-emerald-300 text-white'
+                    }`}
+                  >
+                    Hacia
+                    <br />
+                    {pleuroState.valveTo === 'patient' ? 'Paciente' : 'Ambiente'}
+                  </button>
+                </div>
+                <div className="flex flex-col gap-2">
+                  <button
+                    onClick={() => onSyringeAction('pull')}
+                    className="bg-slate-700 hover:bg-slate-600 text-white px-6 py-4 rounded-xl font-black text-[10px] uppercase shadow-md"
+                  >
+                    Aspirar Émbolo
+                  </button>
+                  <button
+                    onClick={() => onSyringeAction('push')}
+                    className="bg-slate-700 hover:bg-slate-600 text-white px-6 py-4 rounded-xl font-black text-[10px] uppercase shadow-md"
+                  >
+                    Empujar Émbolo
+                  </button>
+                </div>
+                <div className="bg-slate-950 p-4 rounded-xl text-center min-w-[80px]">
+                  <span className="block text-[8px] font-bold text-slate-500 uppercase mb-1">
+                    En Jeringa
+                  </span>
+                  <span className="text-xl font-black text-white">
+                    {pleuroState.syringeAir}cc / {pleuroState.selectedSyringe.split('_')[1]}cc
+                  </span>
+                </div>
+              </div>
+            )}
+
+            {pleuroState.pleuraAir <= 0 && (
+              <div className="mt-6 text-center">
+                {selectedEquip.includes('trampa_agua') ? (
+                  <button
+                    onClick={onConnectTrap}
+                    className="bg-emerald-600 text-white py-4 px-10 rounded-2xl font-black uppercase tracking-widest shadow-xl hover:bg-emerald-500 transition-all"
+                  >
+                    Conectar Trampa de Agua
+                  </button>
+                ) : (
+                  <p className="text-rose-400 text-xs font-bold italic mb-4">
+                    No trajiste trampa de agua en el carro. El sistema dependerá de drenaje manual
+                    retenido.
+                  </p>
+                )}
+              </div>
+            )}
+          </div>
+        )}
+
+        {pleuroState.step === 'done' && (
+          <div className="text-center py-10">
+            <h4 className="text-white text-xl font-black uppercase mb-4">
+              Procedimiento Finalizado
+            </h4>
+            <button
+              onClick={onClose}
+              className="bg-blue-600 text-white py-4 px-10 rounded-2xl font-black uppercase tracking-widest shadow-xl"
+            >
+              Volver a Reanimación
+            </button>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
+// === src/components/modals/VascularDrugsModal.jsx ===
+function VascularDrugsModal({
+  caseData,
+  selectedEquip,
+  airway,
+  vascular,
+  guidedMode,
+  onAction,
+  onClose,
+}) {
+  const weightKg = caseData?.weightKg ?? 3.0;
+  const [route, setRoute] = useState(vascular.cvuPlaced ? 'iv' : 'et');
+  const [adrenalineMl, setAdrenalineMl] = useState('');
+  const [volumeMl, setVolumeMl] = useState('');
+
+  const hasUmbilical = selectedEquip.includes('umbilical');
+  const hasAdrenaline = selectedEquip.includes('adrenalina');
+  const hasSf = selectedEquip.includes('sf');
+
+  const isIntubated = airway?.type === 'ett' && airway?.airwayVerified;
+  const parsedAdrMl = parseFloat(adrenalineMl) || 0;
+  const parsedVolMl = parseFloat(volumeMl) || 0;
+
+  return (
+    <div className="fixed inset-0 z-[100] bg-black/95 backdrop-blur-md flex items-center justify-center p-4 sm:p-6 text-slate-100">
+      <div className="bg-slate-900 p-6 sm:p-10 rounded-[3rem] border border-slate-800 max-w-3xl w-full shadow-2xl max-h-[92vh] overflow-y-auto">
+        <div className="flex justify-between items-start mb-6">
+          <div>
+            <h3 className="text-xl sm:text-2xl font-black uppercase tracking-widest text-rose-400">
+              Acceso Vascular (CVU) y Farmacología
+            </h3>
+            <div className="mt-2 inline-flex items-center gap-3 bg-slate-950 border border-slate-800 px-4 py-1.5 rounded-2xl">
+              <span className="text-[10px] font-black uppercase text-slate-400">
+                Peso Estimado RN:
+              </span>
+              <span className="text-sm font-black text-amber-400 monitor-font">
+                {weightKg.toFixed(2)} kg ({caseData?.weightGrams} g)
+              </span>
+            </div>
+          </div>
+          <button
+            onClick={onClose}
+            className="text-rose-500 font-bold uppercase text-xs hover:text-rose-400"
+          >
+            Cerrar
+          </button>
+        </div>
+
+        <div className="space-y-6">
+          {/* 1. Catéter Venoso Umbilical */}
+          <div className="bg-slate-950/70 p-5 rounded-3xl border border-slate-800">
+            <div className="flex justify-between items-center mb-4">
+              <p className="text-[10px] font-black text-blue-400 uppercase tracking-widest">
+                1. Catéter Venoso Umbilical (CVU)
+              </p>
+              <span
+                className={`text-[9px] font-black uppercase px-3 py-1 rounded-full ${
+                  vascular.cvuPlaced
+                    ? 'bg-emerald-600/20 text-emerald-400 border border-emerald-500/40'
+                    : 'bg-slate-800 text-slate-400'
+                }`}
+              >
+                {vascular.cvuPlaced ? 'CVU Permeable ✓' : 'Sin Acceso Venoso'}
+              </span>
+            </div>
+
+            {!hasUmbilical ? (
+              <p className="text-xs text-rose-400 italic">
+                No seleccionaste Catéter Umbilical en el carro de paro.
+              </p>
+            ) : (
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <button
+                  disabled={vascular.cvuSteps.asepsis}
+                  onClick={() => onAction({ type: 'cvu_step', step: 'asepsis' })}
+                  className={`p-3.5 rounded-2xl text-[10px] font-black uppercase transition-all ${
+                    vascular.cvuSteps.asepsis
+                      ? 'bg-emerald-600/20 border border-emerald-500 text-emerald-300'
+                      : 'bg-slate-800 hover:bg-blue-600 text-white'
+                  }`}
+                >
+                  1. Asepsia y Corte Cordón
+                </button>
+                <button
+                  disabled={!vascular.cvuSteps.asepsis || vascular.cvuSteps.cannulated}
+                  onClick={() => onAction({ type: 'cvu_step', step: 'cannulated' })}
+                  className={`p-3.5 rounded-2xl text-[10px] font-black uppercase transition-all ${
+                    vascular.cvuSteps.cannulated
+                      ? 'bg-emerald-600/20 border border-emerald-500 text-emerald-300'
+                      : 'bg-slate-800 hover:bg-blue-600 text-white disabled:opacity-30'
+                  }`}
+                >
+                  2. Canalizar Vena Umbilical
+                </button>
+                <button
+                  disabled={!vascular.cvuSteps.cannulated || vascular.cvuSteps.secured}
+                  onClick={() => {
+                    onAction({ type: 'cvu_step', step: 'secured' });
+                    setRoute('iv');
+                  }}
+                  className={`p-3.5 rounded-2xl text-[10px] font-black uppercase transition-all ${
+                    vascular.cvuSteps.secured
+                      ? 'bg-emerald-600 text-white'
+                      : 'bg-slate-800 hover:bg-emerald-600 text-white disabled:opacity-30'
+                  }`}
+                >
+                  3. Verificar Retorno y Fijar
+                </button>
+              </div>
+            )}
+          </div>
+
+          {/* 2. Adrenalina 1:10.000 */}
+          <div className="bg-slate-950/70 p-5 rounded-3xl border border-slate-800 space-y-4">
+            <div className="flex flex-wrap justify-between items-center gap-2">
+              <p className="text-[10px] font-black text-rose-400 uppercase tracking-widest">
+                2. Adrenalina (1:10.000 = 0.1 mg/mL)
+              </p>
+              {guidedMode && (
+                <span className="text-[9px] text-amber-300 font-bold bg-amber-500/10 border border-amber-500/30 px-3 py-1 rounded-full">
+                  IV: 0.01-0.03 mg/kg (0.1-0.3 mL/kg) | ET: 0.05-0.1 mg/kg (0.5-1.0 mL/kg)
+                </span>
+              )}
+            </div>
+
+            {!hasAdrenaline ? (
+              <p className="text-xs text-rose-400 italic">
+                No seleccionaste Adrenalina 1:10k en el carro de paro.
+              </p>
+            ) : (
+              <>
+                <div className="grid grid-cols-2 gap-3">
+                  <button
+                    disabled={!isIntubated}
+                    onClick={() => setRoute('et')}
+                    className={`p-3 rounded-2xl border-2 text-[10px] font-black uppercase transition-all ${
+                      route === 'et'
+                        ? 'bg-amber-600/20 border-amber-500 text-amber-300'
+                        : 'bg-slate-900 border-slate-800 text-slate-400 disabled:opacity-30'
+                    }`}
+                  >
+                    Vía Endotraqueal (ET)
+                    <span className="block text-[8px] font-normal mt-0.5">
+                      {isIntubated ? 'Disponible (efecto lento/parcial)' : 'Requiere TET verificado'}
+                    </span>
+                  </button>
+                  <button
+                    disabled={!vascular.cvuPlaced}
+                    onClick={() => setRoute('iv')}
+                    className={`p-3 rounded-2xl border-2 text-[10px] font-black uppercase transition-all ${
+                      route === 'iv'
+                        ? 'bg-rose-600/20 border-rose-500 text-rose-300'
+                        : 'bg-slate-900 border-slate-800 text-slate-400 disabled:opacity-30'
+                    }`}
+                  >
+                    Vía Endovenosa (CVU)
+                    <span className="block text-[8px] font-normal mt-0.5">
+                      {vascular.cvuPlaced ? 'CVU listo (vía de elección)' : 'Requiere CVU'}
+                    </span>
+                  </button>
+                </div>
+
+                <div className="flex flex-col sm:flex-row items-stretch sm:items-end gap-3">
+                  <div className="flex-1">
+                    <label className="block text-[9px] font-black uppercase text-slate-400 mb-1">
+                      Volumen a administrar (mL de Adrenalina 1:10.000)
+                    </label>
+                    <input
+                      type="number"
+                      step="0.05"
+                      min="0.05"
+                      max="10"
+                      value={adrenalineMl}
+                      onChange={(e) => setAdrenalineMl(e.target.value)}
+                      className="w-full bg-slate-900 border border-slate-700 rounded-xl px-4 py-3 text-white font-black monitor-font focus:outline-none focus:border-rose-500"
+                    />
+                  </div>
+                  <div className="bg-slate-900 border border-slate-800 rounded-xl px-4 py-3 text-center min-w-[140px]">
+                    <span className="block text-[8px] font-black uppercase text-slate-500">
+                      Equivalencia
+                    </span>
+                    <span className="text-xs font-black text-slate-200 monitor-font">
+                      {(parsedAdrMl * 0.1).toFixed(3)} mg
+                    </span>
+                  </div>
+                  <button
+                    disabled={
+                      parsedAdrMl <= 0 ||
+                      (route === 'iv' && !vascular.cvuPlaced) ||
+                      (route === 'et' && !isIntubated)
+                    }
+                    onClick={() => onAction({ type: 'adrenaline', route, mlDose: parsedAdrMl })}
+                    className="bg-rose-700 hover:bg-rose-600 disabled:opacity-30 text-white px-6 py-3.5 rounded-2xl font-black text-[10px] uppercase tracking-widest transition-colors"
+                  >
+                    Administrar
+                  </button>
+                </div>
+
+                {vascular.adrenaline.pendingFlush && (
+                  <button
+                    disabled={!hasSf}
+                    onClick={() => onAction({ type: 'flush_iv' })}
+                    className="w-full bg-sky-600 hover:bg-sky-500 text-white py-3.5 rounded-2xl font-black text-xs uppercase tracking-widest animate-pulse shadow-lg"
+                  >
+                    Lavar obligatoriamente con 3 mL de Suero Fisiológico (CVU)
+                  </button>
+                )}
+              </>
+            )}
+          </div>
+
+          {/* 3. Expansor de Volumen (Suero Fisiológico 0.9%) */}
+          <div className="bg-slate-950/70 p-5 rounded-3xl border border-slate-800 space-y-4">
+            <div className="flex flex-wrap justify-between items-center gap-2">
+              <p className="text-[10px] font-black text-sky-400 uppercase tracking-widest">
+                3. Expansor de Volumen (Suero Fisiológico 0.9%)
+              </p>
+              {guidedMode && (
+                <span className="text-[9px] text-sky-300 font-bold bg-sky-500/10 border border-sky-500/30 px-3 py-1 rounded-full">
+                  Dosis NRP: 10 mL/kg en 5-10 min vía CVU
+                </span>
+              )}
+            </div>
+
+            {!hasSf ? (
+              <p className="text-xs text-rose-400 italic">
+                No seleccionaste Suero Fisiológico en el carro de paro.
+              </p>
+            ) : (
+              <div className="flex flex-col sm:flex-row items-stretch sm:items-end gap-3">
+                <div className="flex-1">
+                  <label className="block text-[9px] font-black uppercase text-slate-400 mb-1">
+                    Bolo de volumen (mL a pasar en 5-10 min vía CVU)
+                  </label>
+                  <input
+                    type="number"
+                    step="1"
+                    min="1"
+                    max="100"
+                    value={volumeMl}
+                    onChange={(e) => setVolumeMl(e.target.value)}
+                    className="w-full bg-slate-900 border border-slate-700 rounded-xl px-4 py-3 text-white font-black monitor-font focus:outline-none focus:border-sky-500"
+                  />
+                </div>
+                <button
+                  disabled={!vascular.cvuPlaced || parsedVolMl <= 0}
+                  onClick={() => onAction({ type: 'volume_bolus', mlVolume: parsedVolMl })}
+                  className="bg-sky-700 hover:bg-sky-600 disabled:opacity-30 text-white px-6 py-3.5 rounded-2xl font-black text-[10px] uppercase tracking-widest transition-colors"
+                >
+                  {vascular.cvuPlaced ? 'Infundir Bolo SF 0.9%' : 'Requiere CVU'}
+                </button>
+              </div>
+            )}
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// === src/App.jsx ===
+/* global __APP_VERSION__, __BUILD_TIMESTAMP__ */
+const getBuildVersionLabel = () => {
+  const ver = typeof __APP_VERSION__ !== 'undefined' ? __APP_VERSION__ : 'v4.0 NRP/AHA 8ª Ed.';
+  const ts = typeof __BUILD_TIMESTAMP__ !== 'undefined' ? __BUILD_TIMESTAMP__ : 'Build Local';
+  return `${ver} • Compilación: ${ts}`;
+};
+
+function App() {
+  const [gameState, setGameState] = useState('menu');
+  const [selectedCaseId, setSelectedCaseId] = useState('random');
+  const [currentCase, setCurrentCase] = useState(null);
+  const [guidedMode, setGuidedMode] = useState(true);
+
+  const [timer, setTimer] = useState(0);
+  const [vitals, setVitals] = useState({ hr: 0, spo2: 0, temp: 36.7 });
+  const [logs, setLogs] = useState([]);
+  const [rhythmMsg, setRhythmMsg] = useState('');
+  const [procModal, setProcModal] = useState(null);
+  const [assistantHint, setAssistantHint] = useState('');
+  const [uiToggle, setUiToggle] = useState(0);
+
+  const [selectedEquip, setSelectedEquip] = useState([]);
+  const [askedBriefing, setAskedBriefing] = useState([]);
+  const [askedBirth, setAskedBirth] = useState([]);
+  const [preArrivalTimer, setPreArrivalTimer] = useState(25);
+  const [setupStatus, setSetupStatus] = useState({ heat: false, blender: 21, suction: false });
+
+  const [mode, setMode] = useState(null);
+  const [pip, setPip] = useState(20);
+  const [peep, setPeep] = useState(5);
+  const [fio2, setFio2] = useState(21);
+  const [flow, setFlow] = useState(10);
+  const [isMaskSealed, setIsMaskSealed] = useState(false);
+  const [isVPPActive, setIsVPPActive] = useState(false);
+
+  const [pleuroState, setPleuroState] = useState({
+    side: null,
+    selectedBranula: null,
+    selectedSyringe: null,
+    valveTo: 'patient',
+    syringeAir: 0,
+    pleuraAir: 100,
+    step: 'site',
+  });
+
+  const timerIntervalRef = useRef(null);
+  const ventPressStartRef = useRef(0);
+  const procModalRef = useRef(null);
+  const simStateRef = useRef(createInitialSimState(CLINICAL_CASES[0], [], {}, true));
+
+  const hrDisplayRef = useRef(0);
+  const spo2DisplayRef = useRef(0);
+
+  useEffect(() => {
+    procModalRef.current = procModal;
+  }, [procModal]);
+
+  const appendLogs = useCallback((entries) => {
+    if (!entries || entries.length === 0) return;
+    const icons = { info: '🔹', correct: '✅', error: '❌', alert: '🔔', late: '⏰', warn: '⚠️' };
+    const tLabel = formatSimTime(simStateRef.current.timerValue);
+    setLogs((prev) => [
+      ...entries.map((e) => ({
+        t: tLabel,
+        m: e.m,
+        icon: icons[e.status || 'info'],
+        status: e.status || 'info',
+      })),
+      ...prev,
+    ]);
+  }, []);
+
+  const addLog = useCallback(
+    (m, status = 'info') => {
+      appendLogs([{ m, status }]);
+    },
+    [appendLogs]
+  );
+
+  // Sincroniza controles de UI hacia el estado del motor
+  useEffect(() => {
+    simStateRef.current.mode = mode;
+    simStateRef.current.pip = pip;
+    simStateRef.current.peep = peep;
+    simStateRef.current.fio2 = fio2;
+    simStateRef.current.flow = flow;
+    simStateRef.current.equips = selectedEquip;
+    simStateRef.current.isMaskSealed = isMaskSealed;
+  }, [mode, pip, peep, fio2, flow, selectedEquip, isMaskSealed]);
+
+  // Temporizador previo al nacimiento (Setup)
+  useEffect(() => {
+    if (gameState === 'setup') {
+      if (preArrivalTimer > 0) {
+        const t = setInterval(() => setPreArrivalTimer((p) => p - 1), 1000);
+        return () => clearInterval(t);
+      }
+      setFio2(setupStatus.blender);
+      setGameState('birth');
+    }
+  }, [gameState, preArrivalTimer, setupStatus.blender]);
+
+  // Asistente Modo Guiado
+  useEffect(() => {
+    if (!guidedMode || gameState !== 'resus' || !currentCase) return;
+    setAssistantHint(computeGuidedHint(simStateRef.current));
+  }, [timer, guidedMode, gameState, currentCase, uiToggle]);
+
+  // Bucle principal del Motor de Simulación
+  useEffect(() => {
+    if (gameState === 'resus' && currentCase) {
+      timerIntervalRef.current = setInterval(() => {
+        const { state: nextState, logs: tickLogs } = stepSimulationTick(
+          simStateRef.current,
+          procModalRef.current,
+          Date.now()
+        );
+        simStateRef.current = nextState;
+
+        if (tickLogs.length > 0) {
+          appendLogs(tickLogs);
+        }
+
+        const nt = Math.floor(nextState.timerValue);
+        setTimer(nt);
+        hrDisplayRef.current = Math.floor(nextState.hr);
+        spo2DisplayRef.current = Math.floor(nextState.spo2);
+        setVitals({
+          hr: Math.floor(nextState.hr),
+          spo2: Math.floor(nextState.spo2),
+          temp: nextState.temp,
+        });
+
+        if (nextState.outcome === 'fail') setGameState('fail');
+        if (nextState.outcome === 'success') setGameState('success');
+
+        setUiToggle((p) => p + 1);
+      }, 1000);
+    } else {
+      clearInterval(timerIntervalRef.current);
+    }
+
+    return () => clearInterval(timerIntervalRef.current);
+  }, [gameState, currentCase, appendLogs]);
+
+  const handleVentStart = useCallback(
+    (e) => {
+      if (e) e.preventDefault();
+      const s = simStateRef.current;
+      if (s.mode === 'freeflow' || s.mode === 'apagado' || s.mode === null) return;
+
+      const isMaskBypassed = s.airway.type === 'ett' || s.airway.type === 'lma';
+      const effectiveSeal = isMaskBypassed || s.isMaskSealed;
+
+      if (!effectiveSeal && s.mode !== 'neopuff') {
+        setRhythmMsg('¡SELLA LA MÁSCARA!');
+        return;
+      }
+
+      ventPressStartRef.current = Date.now();
+      s.isVPPActive = true;
+      setIsVPPActive(true);
+      if (s.timestamps.vpp_start === undefined) {
+        s.timestamps.vpp_start = s.timerValue;
+      }
+      s.timestamps.lastVentClick = Date.now();
+
+      if (!effectiveSeal && s.mode === 'neopuff') {
+        setRhythmMsg('O2 FLUJO LIBRE');
+      }
+    },
+    []
+  );
+
+  const handleVentEnd = useCallback(
+    (e) => {
+      if (e) e.preventDefault();
+      const s = simStateRef.current;
+      const isMaskBypassed = s.airway.type === 'ett' || s.airway.type === 'lma';
+      const effectiveSeal = isMaskBypassed || s.isMaskSealed;
+
+      if (!effectiveSeal) {
+        s.isVPPActive = false;
+        setIsVPPActive(false);
+        if (s.mode === 'neopuff') {
+          setRhythmMsg('');
+        } else {
+          setTimeout(() => setRhythmMsg(''), 500);
+        }
+        return;
+      }
+
+      if (ventPressStartRef.current === 0 || s.mode === null) return;
+
+      const now = Date.now();
+      const pressDuration = now - ventPressStartRef.current;
+      ventPressStartRef.current = 0;
+      setIsVPPActive(false);
+
+      const { state: nextState, logs: strokeLogs, rhythmMsg: msg } = applyVentilationStroke(
+        s,
+        pressDuration,
+        now
+      );
+      simStateRef.current = nextState;
+      appendLogs(strokeLogs);
+      if (msg) setRhythmMsg(msg);
+      setUiToggle((p) => p + 1);
+      setTimeout(() => setRhythmMsg(''), 350);
+    },
+    [appendLogs]
+  );
+
+  const handleChestCompression = useCallback(() => {
+    const { state: nextState, logs: compLogs, rhythmMsg: msg } = applyChestCompression(
+      simStateRef.current,
+      Date.now()
+    );
+    simStateRef.current = nextState;
+    appendLogs(compLogs);
+    if (msg) setRhythmMsg(msg);
+    setUiToggle((p) => p + 1);
+    setTimeout(() => setRhythmMsg(''), 400);
+  }, [appendLogs]);
+
+  // Atajos de teclado para coordinar 3:1 (C = Comprimir, V / Espacio = Ventilar)
+  useEffect(() => {
+    if (gameState !== 'resus' || procModal !== null) return;
+
+    const onKeyDown = (e) => {
+      if (e.repeat) return;
+      if (e.code === 'KeyV' || e.code === 'Space') {
+        e.preventDefault();
+        handleVentStart();
+      } else if (e.code === 'KeyC' && simStateRef.current.compressions.enabled) {
+        e.preventDefault();
+        handleChestCompression();
+      }
+    };
+    const onKeyUp = (e) => {
+      if (e.code === 'KeyV' || e.code === 'Space') {
+        e.preventDefault();
+        handleVentEnd();
+      }
+    };
+
+    window.addEventListener('keydown', onKeyDown);
+    window.addEventListener('keyup', onKeyUp);
+    return () => {
+      window.removeEventListener('keydown', onKeyDown);
+      window.removeEventListener('keyup', onKeyUp);
+    };
+  }, [gameState, procModal, handleVentStart, handleVentEnd, handleChestCompression]);
+
+  const registerAction = (type, value) => {
+    const { state: nextState, logs: actionLogs } = applyClinicalAction(
+      simStateRef.current,
+      type,
+      value
+    );
+    simStateRef.current = nextState;
+    if (nextState.pip !== pip) setPip(nextState.pip);
+    appendLogs(actionLogs);
+    setUiToggle((p) => p + 1);
+  };
+
+  const handleAirwayAction = (payload) => {
+    const { state: nextState, logs: airwayLogs } = applyAirwayAction(simStateRef.current, payload);
+    simStateRef.current = nextState;
+    setIsMaskSealed(nextState.isMaskSealed);
+    appendLogs(airwayLogs);
+    setUiToggle((p) => p + 1);
+  };
+
+  const handleVascularDrugAction = (payload) => {
+    const { state: nextState, logs: vascLogs } = applyVascularDrugAction(
+      simStateRef.current,
+      payload
+    );
+    simStateRef.current = nextState;
+    appendLogs(vascLogs);
+    setUiToggle((p) => p + 1);
+  };
+
+  const openPleuroModal = () => {
+    setPleuroState({
+      side: null,
+      selectedBranula: null,
+      selectedSyringe: null,
+      valveTo: 'patient',
+      syringeAir: 0,
+      pleuraAir: 100,
+      step: 'site',
+    });
+    setProcModal('pleurocentesis');
+  };
+
+  const handlePleuroPuncture = (zone) => {
+    if (!pleuroState.selectedBranula) {
+      addLog('Atención: Selecciona una bránula antes de puncionar.', 'warn');
+      return;
+    }
+
+    if (zone === 'van') {
+      addLog('ERROR CRÍTICO: Punción en borde inferior (Paquete VAN). Sangrado activo.', 'error');
+      simStateRef.current.hr = Math.max(0, simStateRef.current.hr - 30);
+      setPleuroState((p) => ({ ...p, step: 'done' }));
+    } else if (zone === 'medial') {
+      addLog(
+        'ERROR CRÍTICO: Punción muy medial. Riesgo de Taponamiento Cardíaco o lacerar arteria mamaria.',
+        'error'
+      );
+      simStateRef.current.hr = Math.max(0, simStateRef.current.hr - 40);
+      setPleuroState((p) => ({ ...p, step: 'done' }));
+    } else if (zone === 'lateral') {
+      addLog(
+        'ERROR: Punción muy lateral. Riesgo de lesión axilar o drenaje ineficaz.',
+        'error'
+      );
+      simStateRef.current.spo2 = Math.max(0, simStateRef.current.spo2 - 5);
+      setPleuroState((p) => ({ ...p, step: 'done' }));
+    } else if (zone === 'wrong_space') {
+      addLog('ERROR: Sitio de punción incorrecto. No es el 2° EIC.', 'warn');
+      simStateRef.current.spo2 = Math.max(0, simStateRef.current.spo2 - 5);
+      setPleuroState((p) => ({ ...p, step: 'done' }));
+    } else if (zone === 'perfect') {
+      addLog('Punción correcta en LMC, 2° EIC, borde superior 3° costilla.', 'correct');
+      const br = pleuroState.selectedBranula;
+      if (br === 'branula_18') addLog('Peligro: Bránula 18G gruesa, daño parenquimatoso leve.', 'warn');
+      if (br === 'branula_24') addLog('Aviso: Bránula 24G muy fina, drenaje más lento.', 'warn');
+      setPleuroState((p) => ({ ...p, step: 'evac', pleuraAir: 100 }));
+    }
+  };
+
+  const handlePleuroValve = () => {
+    setPleuroState((p) => ({ ...p, valveTo: p.valveTo === 'patient' ? 'room' : 'patient' }));
+  };
+
+  const handlePleuroSyringe = (action) => {
+    let sAir = pleuroState.syringeAir;
+    let pAir = pleuroState.pleuraAir;
+    const cap = parseInt(pleuroState.selectedSyringe.split('_')[1], 10);
+
+    if (action === 'pull') {
+      if (sAir >= cap) {
+        addLog('La jeringa ya está llena. Gira la llave para vaciarla.', 'warn');
+        return;
+      }
+      if (pleuroState.valveTo === 'patient') {
+        const isSlow = pleuroState.selectedBranula === 'branula_24';
+        const availableSpace = cap - sAir;
+        let toExtract = Math.min(pAir, availableSpace);
+        if (isSlow) toExtract = Math.ceil(toExtract / 2);
+
+        if (toExtract === 0) {
+          addLog('No hay más aire que sacar en este momento.', 'info');
+          return;
+        }
+        pAir -= toExtract;
+        sAir += toExtract;
+      } else {
+        sAir = cap;
+      }
+    } else if (action === 'push') {
+      if (sAir === 0) {
+        addLog('La jeringa ya está vacía.', 'info');
+        return;
+      }
+      if (pleuroState.valveTo === 'patient') {
+        pAir += sAir;
+        sAir = 0;
+        addLog('¡ERROR! Estás inyectando aire de vuelta a la pleura.', 'error');
+        simStateRef.current.lungDamage += 1;
+      } else {
+        sAir = 0;
+      }
+    }
+
+    setPleuroState((p) => ({ ...p, syringeAir: sAir, pleuraAir: pAir }));
+
+    if (pAir <= 0 && action === 'pull') {
+      if (pleuroState.side === 'left') simStateRef.current.pneumo.left = 2;
+      if (pleuroState.side === 'right') simStateRef.current.pneumo.right = 2;
+      addLog('Aire evacuado. Signos vitales repuntando.', 'correct');
+    }
+  };
+
+  const handleConnectTrap = () => {
+    if (pleuroState.side === 'left') simStateRef.current.pneumo.left = 3;
+    if (pleuroState.side === 'right') simStateRef.current.pneumo.right = 3;
+    addLog('Trampa de Agua instalada. Sistema sellado definitivo.', 'correct');
+    setProcModal(null);
+  };
+
+  const closePleuroModal = () => {
+    if (pleuroState.pleuraAir > 0 && pleuroState.step === 'evac') {
+      addLog('Cerraste sin terminar de evacuar el neumotórax.', 'warn');
+    } else if (
+      pleuroState.pleuraAir <= 0 &&
+      pleuroState.side &&
+      simStateRef.current.pneumo[pleuroState.side] === 2
+    ) {
+      addLog('Atención: Sistema manual instalado SIN trampa de agua.', 'warn');
+    }
+    setProcModal(null);
+  };
+
+  const startGame = () => {
+    const chosenCase =
+      selectedCaseId === 'random'
+        ? CLINICAL_CASES[Math.floor(Math.random() * CLINICAL_CASES.length)]
+        : CLINICAL_CASES.find((c) => c.id === Number(selectedCaseId)) || CLINICAL_CASES[0];
+
+    setCurrentCase(chosenCase);
+    setGameState('vignette');
+    setTimer(0);
+    setLogs([]);
+    setAskedBriefing([]);
+    setAskedBirth([]);
+    setAssistantHint('');
+    setPreArrivalTimer(25);
+    setIsMaskSealed(false);
+    setIsVPPActive(false);
+    setSetupStatus({ heat: false, blender: 21, suction: false });
+    setMode(null);
+    setPip(20);
+    setPeep(5);
+    setFio2(21);
+    setFlow(10);
+    hrDisplayRef.current = chosenCase.hr;
+    spo2DisplayRef.current = chosenCase.spo2;
+    setVitals({ hr: chosenCase.hr, spo2: chosenCase.spo2, temp: chosenCase.temp });
+    ventPressStartRef.current = 0;
+
+    simStateRef.current = createInitialSimState(chosenCase, selectedEquip, {}, guidedMode);
+  };
+
+  const enterResuscitation = () => {
+    const init = createInitialSimState(currentCase, selectedEquip, setupStatus, guidedMode);
+    simStateRef.current = init;
+    hrDisplayRef.current = init.hr;
+    spo2DisplayRef.current = init.spo2;
+    setVitals({ hr: init.hr, spo2: init.spo2, temp: init.temp });
+    setFio2(init.fio2);
+    setGameState('resus');
+  };
+
+  // --- PANTALLA DE MENÚ ---
+  if (gameState === 'menu') {
+    return (
+      <div className="min-h-screen flex flex-col items-center justify-center p-8 text-center">
+        <div className="bg-blue-600 p-8 rounded-[3rem] shadow-2xl mb-8">
+          <svg width="50" height="50" viewBox="0 0 24 24" fill="none" stroke="white" strokeWidth="3">
+            <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
+          </svg>
+        </div>
+        <h1 className="text-4xl font-black mb-2 uppercase tracking-tighter text-white">
+          NeoResus Master Pro
+        </h1>
+        <p className="text-slate-500 mb-8 italic max-w-md text-sm">
+          Simulador ECOE — Alta Fidelidad 2026
+          <br />
+          <span className="text-[10px] text-slate-600 not-italic font-mono">
+            {getBuildVersionLabel()}
+          </span>
+        </p>
+
+        <div className="bg-slate-900 border border-slate-800 p-6 rounded-[2rem] w-full max-w-md mb-6 flex flex-col items-center gap-4">
+          <span className="text-xs font-black text-slate-400 uppercase tracking-widest">
+            Nivel de Simulación
+          </span>
+          <div className="flex bg-slate-950 rounded-2xl p-1 w-full border border-slate-800">
+            <button
+              onClick={() => setGuidedMode(true)}
+              className={`flex-1 py-3 text-xs font-black uppercase rounded-xl transition-all ${
+                guidedMode
+                  ? 'bg-blue-600 text-white shadow-lg'
+                  : 'text-slate-500 hover:text-slate-300'
+              }`}
+            >
+              Guiado
+            </button>
+            <button
+              onClick={() => setGuidedMode(false)}
+              className={`flex-1 py-3 text-xs font-black uppercase rounded-xl transition-all ${
+                !guidedMode
+                  ? 'bg-rose-600 text-white shadow-lg'
+                  : 'text-slate-500 hover:text-slate-300'
+              }`}
+            >
+              ECOE (Examen)
+            </button>
+          </div>
+          <p className="text-[10px] text-slate-500 italic">
+            {guidedMode
+              ? 'El asistente sugiere pistas progresivas y el tiempo se detiene en pausas.'
+              : 'Auditoría estricta de tiempos, dosis y toma de decisiones.'}
+          </p>
+
+          <div className="w-full pt-2 border-t border-slate-800 text-left">
+            <label className="block text-[10px] font-black text-slate-400 uppercase tracking-widest mb-2">
+              Escenario Clínico
+            </label>
+            <select
+              value={selectedCaseId}
+              onChange={(e) => setSelectedCaseId(e.target.value)}
+              className="w-full bg-slate-950 border border-slate-800 rounded-xl px-4 py-3 text-xs font-bold text-slate-200 focus:outline-none focus:border-blue-500"
+            >
+              <option value="random">Aleatorio (Turno de Guardia)</option>
+              {CLINICAL_CASES.map((c) => (
+                <option key={c.id} value={String(c.id)}>
+                  Caso {c.id}: {c.title}
+                </option>
+              ))}
+            </select>
+          </div>
+        </div>
+
+        <button
+          onClick={() => {
+            setSelectedEquip([]);
+            startGame();
+          }}
+          className="bg-blue-600 hover:bg-blue-500 py-6 px-20 rounded-[2rem] font-black uppercase tracking-widest shadow-xl active:scale-95 transition-all"
+        >
+          Iniciar Guardia
+        </button>
+      </div>
+    );
+  }
+
+  // --- VIÑETA CLÍNICA ---
+  if (gameState === 'vignette') {
+    return (
+      <div className="min-h-screen flex items-center justify-center p-6 bg-slate-950">
+        <div className="bg-slate-900 p-10 sm:p-12 rounded-[4rem] border border-slate-800 max-w-xl w-full shadow-2xl">
+          <span className="text-[10px] font-black text-blue-500 uppercase tracking-widest mb-6 block underline underline-offset-4">
+            Recepción Urgente • Peso Estimado: {currentCase?.weightGrams} g
+          </span>
+          <h2 className="text-3xl font-black mb-6 leading-tight text-white">
+            {currentCase?.title}
+          </h2>
+          <p className="text-slate-300 text-lg leading-relaxed mb-12 italic border-l-4 border-blue-600 pl-6">
+            "{currentCase?.vignette}"
+          </p>
+          <button
+            onClick={() => setGameState('briefing')}
+            className="w-full bg-blue-600 hover:bg-blue-500 py-5 rounded-2xl font-black uppercase tracking-widest shadow-lg transition-colors"
+          >
+            Asistir al Parto
+          </button>
+        </div>
+      </div>
+    );
+  }
+
+  // --- BRIEFING OBSTÉTRICO ---
+  if (gameState === 'briefing') {
+    return (
+      <div className="min-h-screen p-6 max-w-xl mx-auto flex flex-col justify-center">
+        <h2 className="text-2xl font-black text-center mb-10 uppercase tracking-widest text-blue-400">
+          1. Briefing Obstétrico
+        </h2>
+        <div className="grid gap-3">
+          {[
+            {
+              id: 'eg',
+              q: '¿Cuál es la edad gestacional y peso estimado?',
+              a: `${currentCase?.eg} semanas (aprox. ${currentCase?.weightGrams} g)`,
+            },
+            { id: 'liq', q: '¿Cómo está el líquido amniótico?', a: currentCase?.liq },
+            {
+              id: 'riesgo',
+              q: '¿Algún factor de riesgo adicional?',
+              a: currentCase?.riskFactor,
+            },
+            { id: 'cord', q: '¿Plan para el cordón?', a: currentCase?.cordPlan },
+          ].map((it) => (
+            <button
+              key={it.id}
+              onClick={() =>
+                !askedBriefing.includes(it.id) && setAskedBriefing((p) => [...p, it.id])
+              }
+              className={`p-6 rounded-[2rem] border-2 text-left relative overflow-hidden transition-all ${
+                askedBriefing.includes(it.id)
+                  ? 'border-blue-500 bg-blue-500/10'
+                  : 'border-slate-800 bg-slate-900'
+              }`}
+            >
+              <p className="text-[10px] font-black text-blue-400 uppercase mb-1">{it.q}</p>
+              <p
+                className={`font-bold text-white transition-all ${
+                  askedBriefing.includes(it.id) ? 'opacity-100' : 'opacity-0'
+                }`}
+              >
+                {it.a}
+              </p>
+              {!askedBriefing.includes(it.id) && (
+                <div className="absolute inset-0 flex items-center justify-center bg-slate-900/80 text-[10px] font-black text-slate-500 uppercase tracking-widest">
+                  Interrogar
+                </div>
+              )}
+            </button>
+          ))}
+        </div>
+        <button
+          disabled={askedBriefing.length < 4}
+          onClick={() => setGameState('prep')}
+          className="w-full mt-10 bg-white text-black font-black py-5 rounded-3xl disabled:opacity-20 uppercase tracking-widest shadow-xl"
+        >
+          Revisar Carro de Paro
+        </button>
+      </div>
+    );
+  }
+
+  // --- PREPARACIÓN DE MATERIALES ---
+  if (gameState === 'prep') {
+    return (
+      <div className="min-h-screen p-6 max-w-4xl mx-auto pb-48">
+        <div className="flex flex-col sm:flex-row justify-between items-center mb-10 gap-3">
+          <h2 className="text-2xl font-black uppercase text-blue-400 tracking-tighter">
+            2. Preparación de Materiales
+          </h2>
+          <button
+            onClick={() => {
+              const allIds = EQUIPMENT_CART.flatMap((c) => c.items.map((i) => i.id));
+              setSelectedEquip(selectedEquip.length === allIds.length ? [] : allIds);
+            }}
+            className="text-[10px] font-black uppercase px-4 py-2 rounded-xl border border-slate-700 bg-slate-900 text-slate-300 hover:bg-slate-800"
+          >
+            Seleccionar / Limpiar Todo
+          </button>
+        </div>
+
+        {EQUIPMENT_CART.map((cat, ci) => (
+          <div key={ci} className="mb-8">
+            <h3 className="text-[11px] font-black text-slate-500 uppercase mb-4 tracking-widest px-2 border-l-4 border-blue-600">
+              {cat.category}
+            </h3>
+            <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+              {cat.items.map((it) => {
+                const sel = selectedEquip.includes(it.id);
+                return (
+                  <button
+                    key={it.id}
+                    onClick={() =>
+                      setSelectedEquip((p) =>
+                        sel ? p.filter((x) => x !== it.id) : [...p, it.id]
+                      )
+                    }
+                    className={`p-4 rounded-2xl border-2 transition-all flex items-center justify-center ${
+                      sel
+                        ? 'border-emerald-500 bg-emerald-500/10 text-white shadow-lg'
+                        : 'border-slate-800 bg-slate-900 text-slate-600'
+                    }`}
+                  >
+                    <span className="text-[9px] font-black uppercase text-center leading-tight">
+                      {it.name}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        ))}
+        <div className="fixed bottom-0 left-0 right-0 p-8 bg-slate-900 border-t border-slate-800 max-w-4xl mx-auto rounded-t-[3rem] z-50 shadow-2xl">
+          <button
+            onClick={() => {
+              simStateRef.current.equips = selectedEquip;
+              setGameState('setup');
+            }}
+            className="w-full bg-emerald-600 py-5 rounded-[2rem] font-black uppercase shadow-xl tracking-widest active:scale-95 transition-all"
+          >
+            Confirmar e Ir a Sala
+          </button>
+        </div>
+      </div>
+    );
+  }
+
+  // --- SETUP DE UNIDAD ---
+  if (gameState === 'setup') {
+    return (
+      <div className="min-h-screen bg-black flex flex-col p-6 items-center justify-center">
+        <div className="w-full max-w-4xl">
+          <header className="text-center mb-12">
+            <div className="text-6xl font-black mb-4 text-rose-500 monitor-font animate-pulse">
+              00:{preArrivalTimer.toString().padStart(2, '0')}
+            </div>
+            <h2 className="text-xl font-bold uppercase tracking-widest text-slate-400">
+              Preparación de la Unidad
+            </h2>
+            <p className="text-slate-600 text-sm">
+              El recién nacido llegará pronto. Realiza el Checklist.
+            </p>
+          </header>
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+            <button
+              onClick={() => setSetupStatus({ ...setupStatus, heat: !setupStatus.heat })}
+              className={`setup-tool p-8 rounded-[3rem] border-4 bg-slate-900 flex flex-col items-center gap-4 ${
+                setupStatus.heat ? 'active' : 'border-slate-800'
+              }`}
+            >
+              <div
+                className={`w-12 h-12 rounded-full flex items-center justify-center ${
+                  setupStatus.heat ? 'bg-orange-500 shadow-lg' : 'bg-slate-800'
+                }`}
+              >
+                <svg
+                  width="24"
+                  height="24"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="white"
+                  strokeWidth="2.5"
+                >
+                  <path d="M12 2v4m0 12v4M4.93 4.93l2.83 2.83m8.48 8.48l2.83 2.83M2 12h4m12 0h4M4.93 19.07l2.83-2.83m8.48-8.48l2.83-2.83" />
+                </svg>
+              </div>
+              <span className="text-xs font-black uppercase">Cuna Radiante</span>
+              <span
+                className={`text-[10px] px-3 py-1 rounded-full ${
+                  setupStatus.heat
+                    ? 'bg-orange-500/20 text-orange-400'
+                    : 'bg-slate-800 text-slate-600'
+                }`}
+              >
+                {setupStatus.heat ? 'ON — CALENTANDO' : 'OFF'}
+              </span>
+            </button>
+            <div
+              className={`setup-tool p-8 rounded-[3rem] border-4 bg-slate-900 flex flex-col items-center gap-4 ${
+                setupStatus.blender > 21 ? 'active' : 'border-slate-800'
+              }`}
+            >
+              <div className="w-12 h-12 bg-blue-500 rounded-full flex items-center justify-center shadow-lg">
+                <svg
+                  width="24"
+                  height="24"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="white"
+                  strokeWidth="2.5"
+                >
+                  <path d="M20 7h-9m3 10H5M9 7v10m6-10v10" />
+                </svg>
+              </div>
+              <span className="text-xs font-black uppercase">Mezclador FiO2</span>
+              <span className="text-3xl font-black monitor-font text-blue-400">
+                {setupStatus.blender}%
+              </span>
+              <input
+                type="range"
+                min="21"
+                max="100"
+                step="1"
+                value={setupStatus.blender}
+                onChange={(e) =>
+                  setSetupStatus({ ...setupStatus, blender: parseInt(e.target.value, 10) })
+                }
+                className="w-full"
+              />
+            </div>
+            <button
+              onClick={() => setSetupStatus({ ...setupStatus, suction: !setupStatus.suction })}
+              className={`setup-tool p-8 rounded-[3rem] border-4 bg-slate-900 flex flex-col items-center gap-4 ${
+                setupStatus.suction ? 'active' : 'border-slate-800'
+              }`}
+            >
+              <div
+                className={`w-12 h-12 rounded-full flex items-center justify-center ${
+                  setupStatus.suction ? 'bg-emerald-500 shadow-lg' : 'bg-slate-800'
+                }`}
+              >
+                <svg
+                  width="24"
+                  height="24"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="white"
+                  strokeWidth="2.5"
+                >
+                  <path d="M12 2v20m-7-5 7 5 7-5" />
+                </svg>
+              </div>
+              <span className="text-xs font-black uppercase">Sistema Succión</span>
+              <span
+                className={`text-[10px] px-3 py-1 rounded-full ${
+                  setupStatus.suction
+                    ? 'bg-emerald-500/20 text-emerald-400'
+                    : 'bg-slate-800 text-slate-600'
+                }`}
+              >
+                {setupStatus.suction ? 'LISTA (80-100 mmHg)' : 'OFF'}
+              </span>
+            </button>
+          </div>
+          <div className="mt-12 text-center">
+            <button
+              onClick={() => {
+                setFio2(setupStatus.blender);
+                setGameState('birth');
+              }}
+              className="bg-slate-800 px-8 py-3 rounded-2xl text-[10px] font-black uppercase tracking-widest hover:bg-slate-700"
+            >
+              Omitir espera y recibir RN
+            </button>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  // --- EVALUACIÓN AL NACER ---
+  if (gameState === 'birth') {
+    return (
+      <div className="min-h-screen flex flex-col items-center justify-center p-6">
+        <h2 className="text-3xl font-black mb-10 uppercase tracking-widest text-amber-500 text-center">
+          3. Evaluación al Nacer
+        </h2>
+        <div className="grid gap-4 w-full max-w-md">
+          {[
+            {
+              id: 't',
+              q: '¿Es de Término?',
+              a: currentCase?.eg >= 37 ? `Sí (${currentCase?.eg} sem)` : `No (${currentCase?.eg} sem)`,
+            },
+            { id: 'to', q: '¿Tiene Tono?', a: currentCase?.tone },
+            { id: 'r', q: '¿Respira o Llora?', a: currentCase?.cry },
+          ].map((it) => (
+            <button
+              key={it.id}
+              onClick={() => !askedBirth.includes(it.id) && setAskedBirth((p) => [...p, it.id])}
+              className={`p-9 rounded-[3rem] border-2 transition-all relative overflow-hidden ${
+                askedBirth.includes(it.id)
+                  ? 'border-amber-600 bg-amber-600/10 scale-105'
+                  : 'border-slate-800 bg-slate-900'
+              }`}
+            >
+              <p className="text-[10px] font-black text-amber-500 uppercase mb-2">{it.q}</p>
+              <p
+                className={`text-2xl sm:text-3xl font-black text-white transition-all ${
+                  askedBirth.includes(it.id) ? 'opacity-100' : 'opacity-0'
+                }`}
+              >
+                {it.a}
+              </p>
+              {!askedBirth.includes(it.id) && (
+                <div className="absolute inset-0 flex items-center justify-center bg-slate-900/80 text-[10px] font-black text-slate-300 uppercase tracking-widest">
+                  Evaluar
+                </div>
+              )}
+            </button>
+          ))}
+        </div>
+
+        {askedBirth.length >= 3 && currentCase?.examFinding && (
+          <div className="mt-6 max-w-md w-full bg-slate-900 border border-amber-500/40 p-4 rounded-2xl text-center">
+            <span className="text-[9px] font-black uppercase text-amber-400 block mb-1">
+              Inspección Rápida
+            </span>
+            <p className="text-xs font-bold text-slate-200">{currentCase.examFinding}</p>
+          </div>
+        )}
+
+        <button
+          disabled={askedBirth.length < 3}
+          onClick={enterResuscitation}
+          className="mt-10 bg-rose-600 py-5 px-20 rounded-3xl font-black uppercase tracking-widest animate-pulse shadow-2xl active:scale-95 transition-all disabled:opacity-40"
+        >
+          Iniciar Reanimación
+        </button>
+      </div>
+    );
+  }
+
+  // --- REANIMACIÓN EN SALA ---
+  if (gameState === 'resus') {
+    const s = simStateRef.current;
+    const lungBars = getLungBarState(s, Date.now());
+    const hasNeedle = selectedEquip.some((e) => e.includes('branula'));
+    const hasKey = selectedEquip.some((e) => e.includes('llave') || e.includes('alargador'));
+    const hasSyringe = selectedEquip.some((e) => e.includes('jeringa'));
+    const canPuncture = hasNeedle && hasKey && hasSyringe;
+
+    return (
+      <div className="min-h-screen p-4 pb-64 flex flex-col xl:flex-row gap-6 max-w-7xl mx-auto">
+        {/* PANEL IZQUIERDO */}
+        <div className="flex-1 flex flex-col gap-6">
+          <Monitor
+            timer={timer}
+            vitals={vitals}
+            hrDisplayRef={hrDisplayRef}
+            spo2DisplayRef={spo2DisplayRef}
+            lungBars={lungBars}
+            pneumo={s.pneumo}
+            airway={s.airway}
+            vascular={s.vascular}
+            spontaneousBreathing={s.spontaneousBreathing}
+          />
+
+          <VentilationControlsPanel
+            mode={mode}
+            selectedEquip={selectedEquip}
+            pip={pip}
+            peep={peep}
+            fio2={fio2}
+            flow={flow}
+            onSelectMode={(m) => {
+              setMode(m);
+              if (m !== 'neopuff' && m !== 'ambu') {
+                setIsMaskSealed(false);
+                simStateRef.current.isMaskSealed = false;
+              }
+              simStateRef.current.mode = m;
+            }}
+            onChangePip={setPip}
+            onChangePeep={setPeep}
+            onChangeFio2={setFio2}
+            onChangeFlow={setFlow}
+          />
+
+          {/* Pasos iniciales / Temperatura */}
+          <div className="bg-slate-950 p-4 rounded-3xl border border-slate-800">
+            <h4 className="text-[9px] font-black text-slate-600 uppercase tracking-widest mb-3 border-b border-slate-800 pb-2">
+              Pasos Iniciales / Temperatura
+            </h4>
+            <div className="flex flex-wrap gap-2">
+              {[
+                { action: 'secar', label: 'Secar' },
+                { action: 'estimular', label: 'Estimular' },
+                { action: 'posicionar', label: 'Olfateo' },
+                { action: 'aspirar', label: 'Aspirar' },
+              ].map((b) => {
+                const done = s.thermalActions.includes(b.action);
+                return (
+                  <button
+                    key={b.action}
+                    onClick={() => registerAction('thermal', b.action)}
+                    className={`text-[9px] px-4 py-2 rounded-xl font-black uppercase border transition-all active:scale-95 ${
+                      done
+                        ? 'border-emerald-500 bg-emerald-500/20 text-emerald-300'
+                        : 'border-slate-700 bg-slate-800 text-slate-300 hover:bg-slate-700'
+                    }`}
+                  >
+                    {b.label} {done ? '✓' : ''}
+                  </button>
+                );
+              })}
+              {['bolsa_poli', 'gorro', 'colchon'].map((eqId) => {
+                if (!selectedEquip.includes(eqId)) return null;
+                const done = s.thermalActions.includes(eqId);
+                return (
+                  <button
+                    key={eqId}
+                    onClick={() => registerAction('thermal', eqId)}
+                    className={`text-[9px] px-4 py-2 rounded-xl font-black uppercase border transition-all active:scale-95 ${
+                      done
+                        ? 'border-emerald-500 bg-emerald-500/20 text-emerald-300'
+                        : 'border-slate-700 hover:bg-slate-800 text-slate-300'
+                    }`}
+                  >
+                    {getEquipmentName(eqId)} {done ? '✓' : ''}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          <div className="grid grid-cols-3 gap-3">
+            <button
+              onClick={() => setProcModal('mrsopa')}
+              className="bg-amber-600/20 border border-amber-600 text-amber-500 font-black p-4 rounded-3xl text-[9px] uppercase shadow-lg tracking-widest hover:bg-amber-600/30 transition-colors"
+            >
+              MR. SOPA
+            </button>
+            <button
+              onClick={() => setProcModal('advanced')}
+              className="bg-slate-900 border border-slate-700 text-white font-black p-4 rounded-3xl text-[9px] uppercase shadow-lg tracking-widest hover:bg-slate-800 transition-colors"
+            >
+              Vía Aérea
+            </button>
+            <button
+              disabled={!canPuncture}
+              onClick={openPleuroModal}
+              className={`border text-white font-black p-4 rounded-3xl text-[9px] uppercase shadow-lg tracking-widest transition-colors ${
+                canPuncture
+                  ? 'bg-rose-900 border-rose-700 hover:bg-rose-800'
+                  : 'bg-slate-900 border-slate-800 opacity-30'
+              }`}
+            >
+              Pleurocentesis
+            </button>
+          </div>
+        </div>
+
+        {/* PANEL DERECHO */}
+        <div className="flex-1 flex flex-col gap-6">
+          {/* Tablas de referencia AHA */}
+          <div className="bg-slate-900 border border-slate-800 rounded-[2.5rem] p-6 flex flex-col md:flex-row gap-6 shadow-xl">
+            <div className="flex-1">
+              <h4 className="text-[9px] font-black text-sky-400 uppercase tracking-widest mb-3 border-b border-slate-800 pb-1">
+                Metas SpO2 (AHA)
+              </h4>
+              <div className="grid grid-cols-2 gap-x-4 gap-y-1.5">
+                {GUIDELINES.spo2.map((g, i) => {
+                  const currentMinute = Math.floor(timer / 60) + 1;
+                  const isActive =
+                    g.min === currentMinute || (currentMinute >= 10 && g.min === 10);
+                  return (
+                    <div
+                      key={i}
+                      className={`flex justify-between text-[11px] font-bold px-1 rounded ${
+                        isActive ? 'text-amber-400 bg-amber-400/10' : 'text-slate-500'
+                      }`}
+                    >
+                      <span>{g.min} min:</span>
+                      <span>{g.val}</span>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+            <div className="w-px bg-slate-800 hidden md:block" />
+            <div className="flex-1">
+              <h4 className="text-[9px] font-black text-emerald-400 uppercase tracking-widest mb-3 border-b border-slate-800 pb-1">
+                Ajustes VPP y Termo
+              </h4>
+              <div className="text-[11px] font-bold text-slate-500 space-y-1.5">
+                <div className="flex justify-between">
+                  <span>PIP:</span>
+                  <span className="text-white">{GUIDELINES.settings.pip}</span>
+                </div>
+                <div className="flex justify-between">
+                  <span>PEEP:</span>
+                  <span className="text-white">{GUIDELINES.settings.peep}</span>
+                </div>
+                <div className="flex justify-between">
+                  <span>FiO2 ≥35s:</span>
+                  <span className="text-white">{GUIDELINES.settings.fio2_term}</span>
+                </div>
+                <div className="flex justify-between">
+                  <span>FiO2 &lt;35s:</span>
+                  <span className="text-white">{GUIDELINES.settings.fio2_pre}</span>
+                </div>
+                <div className="flex justify-between">
+                  <span>T° Meta:</span>
+                  <span className="text-emerald-400">{GUIDELINES.settings.temp}</span>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <VentilationStation
+            mode={mode}
+            pip={pip}
+            peep={peep}
+            isMaskSealed={isMaskSealed}
+            isVPPActive={isVPPActive}
+            rhythmMsg={rhythmMsg}
+            guidedMode={guidedMode}
+            ventPressStartRef={ventPressStartRef}
+            isPremature={currentCase?.eg < 32}
+            airway={s.airway}
+            compressions={s.compressions}
+            onVentStart={handleVentStart}
+            onVentEnd={handleVentEnd}
+            onToggleMaskSeal={() => {
+              const newVal = !isMaskSealed;
+              simStateRef.current.isMaskSealed = newVal;
+              setIsMaskSealed(newVal);
+              addLog(
+                newVal ? 'Mascarilla sellada (PEEP activo).' : 'Mascarilla retirada.',
+                newVal ? 'correct' : 'info'
+              );
+            }}
+            onCompress={handleChestCompression}
+          />
+
+          {/* Fármacos y Acceso Vascular */}
+          <div className="flex gap-4 w-full">
+            <button
+              onClick={() => registerAction('drug', 'surfactante')}
+              disabled={!selectedEquip.includes('surfactante')}
+              className={`flex-1 py-5 rounded-[2rem] font-black text-[10px] md:text-xs uppercase shadow-xl disabled:opacity-30 tracking-widest transition-colors ${
+                s.drugs.includes('surfactante')
+                  ? 'bg-emerald-700 text-white'
+                  : 'bg-violet-700 hover:bg-violet-600 text-white'
+              }`}
+            >
+              Surfactante {s.drugs.includes('surfactante') ? '✓' : ''}
+            </button>
+            <button
+              onClick={() => setProcModal('vascular')}
+              className="flex-1 bg-rose-700 hover:bg-rose-600 py-5 rounded-[2rem] font-black text-[10px] md:text-xs uppercase shadow-xl tracking-widest transition-colors relative"
+            >
+              CVU y Fármacos
+              {s.vascular.adrenaline.pendingFlush && (
+                <span className="ml-2 inline-block px-2 py-0.5 bg-amber-400 text-slate-950 rounded-full text-[8px] animate-pulse">
+                  ¡LAVAR 3mL!
+                </span>
+              )}
+            </button>
+          </div>
+        </div>
+
+        {/* PANEL INFERIOR FIJO: LOG + ASISTENTE */}
+        <div className="fixed bottom-0 left-0 right-0 p-5 bg-slate-950 border-t border-slate-800 h-56 overflow-y-auto z-40 shadow-[0_-10px_20px_rgba(0,0,0,0.5)]">
+          <div className="flex justify-between items-center mb-3 border-b border-white/5 pb-2">
+            <span className="text-[10px] font-black text-slate-400 uppercase tracking-widest flex items-center gap-2">
+              Registro Clínico
+              {guidedMode && (
+                <span className="bg-blue-600 text-white px-2 py-0.5 rounded-full text-[8px] animate-pulse">
+                  MODO GUIADO
+                </span>
+              )}
+              <span className="text-slate-600 font-normal hidden sm:inline">
+                • Peso: {currentCase?.weightKg} kg
+              </span>
+            </span>
+            <span className="text-amber-500 font-bold monitor-font text-sm">
+              {formatSimTime(timer)}
+            </span>
+          </div>
+          {guidedMode && assistantHint && (
+            <div className="mb-3 bg-blue-900/30 border border-blue-500/50 p-3 rounded-xl flex items-start gap-3 shadow-lg">
+              <span className="text-xl">💡</span>
+              <span className="text-sm font-bold text-blue-300 leading-snug">{assistantHint}</span>
+            </div>
+          )}
+          {logs.length === 0 && (
+            <div className="text-[11px] text-slate-800 italic mt-4 text-center">
+              Esperando conducta médica...
+            </div>
+          )}
+          {logs.map((l, i) => (
+            <div
+              key={i}
+              className={`text-[11px] font-mono mb-2 flex gap-3 items-start py-2 px-3 rounded-xl border border-white/5 bg-white/5 ${
+                l.status === 'alert' ? 'bg-amber-500/10 border-amber-500/30 animate-pulse' : ''
+              }`}
+            >
+              <span className="text-slate-600 shrink-0">[{l.t}]</span>
+              <span>{l.icon}</span>
+              <span
+                className={
+                  l.status === 'error'
+                    ? 'text-rose-400 font-bold'
+                    : l.status === 'alert'
+                    ? 'text-amber-400 font-bold'
+                    : 'text-slate-200'
+                }
+              >
+                {l.m}
+              </span>
+            </div>
+          ))}
+        </div>
+
+        {/* MODALES */}
+        {procModal === 'pleurocentesis' && (
+          <PleurocentesisModal
+            pleuroState={pleuroState}
+            setPleuroState={setPleuroState}
+            selectedEquip={selectedEquip}
+            onPuncture={handlePleuroPuncture}
+            onToggleValve={handlePleuroValve}
+            onSyringeAction={handlePleuroSyringe}
+            onConnectTrap={handleConnectTrap}
+            onClose={closePleuroModal}
+          />
+        )}
+
+        {procModal === 'mrsopa' && (
+          <MrsopaModal
+            sopaSteps={s.sopaSteps}
+            obstruction={s.obstruction}
+            guidedMode={guidedMode}
+            onSelectStep={(step) => registerAction('sopa', step)}
+            onOpenAirway={() => setProcModal('advanced')}
+            onClose={() => setProcModal(null)}
+          />
+        )}
+
+        {procModal === 'advanced' && (
+          <AirwayModal
+            caseData={currentCase}
+            selectedEquip={selectedEquip}
+            airway={s.airway}
+            guidedMode={guidedMode}
+            onAirwayAction={handleAirwayAction}
+            onClose={() => setProcModal(null)}
+          />
+        )}
+
+        {procModal === 'vascular' && (
+          <VascularDrugsModal
+            caseData={currentCase}
+            selectedEquip={selectedEquip}
+            airway={s.airway}
+            vascular={s.vascular}
+            guidedMode={guidedMode}
+            onAction={handleVascularDrugAction}
+            onClose={() => setProcModal(null)}
+          />
+        )}
+      </div>
+    );
+  }
+
+  // --- FALLECIMIENTO NEONATAL ---
+  if (gameState === 'fail') {
+    return (
+      <div className="min-h-screen flex items-center justify-center p-8 bg-slate-950">
+        <div className="bg-slate-900 p-10 sm:p-12 rounded-[4rem] border-4 border-rose-600 max-w-2xl w-full shadow-2xl">
+          <h2 className="text-4xl font-black mb-6 uppercase text-rose-500 tracking-tighter text-center">
+            Fallecimiento Neonatal
+          </h2>
+          <p className="text-slate-400 mb-6 text-lg text-center">
+            El paciente no logró estabilizarse a tiempo.
+          </p>
+          <Debriefing simState={simStateRef.current} />
+          <button
+            onClick={() => setGameState('menu')}
+            className="w-full mt-8 bg-slate-800 hover:bg-slate-700 text-white py-6 rounded-3xl font-black uppercase tracking-widest transition-all"
+          >
+            Volver al Menú
+          </button>
+        </div>
+      </div>
+    );
+  }
+
+  // --- REANIMACIÓN EXITOSA ---
+  if (gameState === 'success') {
+    return (
+      <div className="min-h-screen flex items-center justify-center p-8 bg-slate-950">
+        <div className="bg-slate-900 p-10 sm:p-12 rounded-[4rem] border-4 border-emerald-600 max-w-2xl w-full shadow-2xl">
+          <h2 className="text-4xl font-black mb-6 uppercase text-emerald-500 tracking-tighter text-center">
+            Reanimación Exitosa
+          </h2>
+          <p className="text-slate-400 mb-6 text-lg text-center">
+            Paciente estabilizado con respiración espontánea y oxigenación segura.
+          </p>
+          <Debriefing simState={simStateRef.current} />
+          <button
+            onClick={() => setGameState('menu')}
+            className="w-full mt-8 bg-emerald-600 hover:bg-emerald-500 text-white py-6 rounded-3xl font-black uppercase tracking-widest transition-all"
+          >
+            Finalizar Guardia
+          </button>
+        </div>
+      </div>
+    );
+  }
+
+  return null;
+}
+
+const root = ReactDOM.createRoot(document.getElementById("root"));
+root.render(<App />);
+</script>
+</body>
+</html>
